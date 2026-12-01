@@ -62,9 +62,8 @@ module sender #(
     ) u_fsm_in (
         .clk        (clk),
         .rst_n      (rst_n),
-        .in_valid   (in_if.valid),
+        .in_if      (in_if),
         .next_count (next_count),
-        .in_ready   (in_if.ready),
         .inc        (inc),
         .wr_en      (wr_en)
     );
@@ -75,14 +74,13 @@ module sender #(
     ) u_fsm_out (
         .clk          (clk),
         .rst_n        (rst_n),
-        .out_ack      (out_ack_sync),
+        .out_if       (out_if),
+        .out_ack_sync (out_ack_sync),
         .count        (count),
         .next_count   (next_count),
         .bram_rd_data (bram_rd_data),
-        .out_req      (out_if.req),
         .dec          (dec),
-        .rd_en        (rd_en),
-        .out_data     (out_if.data)
+        .rd_en        (rd_en)
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
