@@ -33,7 +33,6 @@ static PLI_INT32 golden_rx_entrada_calltf(PLI_BYTE8 *user_data) {
     int rst_n    = get_int_arg(arg_iter);
     int in_req   = get_int_arg(arg_iter);
     int count    = get_int_arg(arg_iter);
-    int out_done = get_int_arg(arg_iter);
 
     int exp_in_ack  = 0;
     int exp_wr_en   = 0;
@@ -58,7 +57,6 @@ static PLI_INT32 golden_rx_entrada_calltf(PLI_BYTE8 *user_data) {
                 state = (count == DEPTH) ? RX_DONE_ST : RX_WAIT_REQ;
             }
         } else if (state == RX_DONE_ST) {
-            (void)out_done; /* RX_DONE fica ativo até o reset */
         }
     }
 

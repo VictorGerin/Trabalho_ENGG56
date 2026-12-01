@@ -11,7 +11,6 @@ module fsm_entrada_moore #(
     input  logic              rst_n,
     input  valid_ready_m2s_t  valid_ready_in_m2s,
     output valid_ready_s2m_t  valid_ready_in_s2m,
-    input  logic [ADDR_W:0]   next_count, // mantido por compatibilidade (não usado)
     output logic              inc,
     output logic              wr_en
 );

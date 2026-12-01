@@ -32,7 +32,6 @@ static PLI_INT32 golden_saida_calltf(PLI_BYTE8 *user_data) {
     int rst_n        = get_int_arg(arg_iter);
     int out_ack      = get_int_arg(arg_iter);
     int count        = get_int_arg(arg_iter);
-    int next_count   = get_int_arg(arg_iter);
     int bram_rd_data = get_int_arg(arg_iter);
 
     int exp_out_req  = 0;
@@ -68,7 +67,6 @@ static PLI_INT32 golden_saida_calltf(PLI_BYTE8 *user_data) {
                 else           { next_state = RD_IDLE; }
             }
         }
-        (void)next_count;
 
         exp_rd_en    = load_data;
         golden_state = next_state;

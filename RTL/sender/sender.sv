@@ -66,7 +66,6 @@ module sender #(
         .rst_n      (rst_n),
         .valid_ready_in_m2s     (valid_ready_in_m2s),
         .valid_ready_in_s2m     (valid_ready_in_s2m),
-        .next_count (next_count),
         .inc        (inc),
         .wr_en      (wr_en)
     );

@@ -35,7 +35,6 @@ module tb_driver #(
     output logic              rst_n,
     output valid_ready_m2s_t  m2s,
     input  valid_ready_s2m_t  s2m,
-    output logic [ADDR_W:0]   next_count,
     output logic              done,
     output int                tx_total,
     output int                tx_aborted
@@ -60,7 +59,6 @@ module tb_driver #(
     initial begin
         rst_n      = 1'b0;
         m2s        = '0;
-        next_count = '0;
         done       = 1'b0;
         tx_total   = 0;
         tx_aborted = 0;
@@ -98,7 +96,6 @@ module tb_driver #(
 
                     m2s.valid  = 1'b1;
                     m2s.data   = 16'(id * 256 + w);
-                    next_count = (ADDR_W+1)'(w & 31);
 
                     accepted = s2m.ready;
                     @(posedge clk);
@@ -128,18 +125,17 @@ module tb_monitor #(
     input logic              rst_n,
     input valid_ready_m2s_t  m2s,
     input valid_ready_s2m_t  s2m,
-    input logic [ADDR_W:0]   next_count,
     input logic              inc,
     input logic              wr_en
 );
     always @(posedge clk) begin
-        $q_push(1, int'(rst_n), int'(m2s.valid), int'(next_count),
+        $q_push(1, int'(rst_n), int'(m2s.valid),
                    int'(s2m.ready), int'(inc), int'(wr_en));
     end
 
     always @(negedge rst_n) begin
         #0.1;
-        $q_push(1, 0, int'(m2s.valid), int'(next_count),
+        $q_push(1, 0, int'(m2s.valid),
                    int'(s2m.ready), int'(inc), int'(wr_en));
     end
 endmodule
@@ -152,14 +148,14 @@ module tb_checker(
     output int   fail_cnt,
     output logic finished
 );
-    int s_rst_n, s_valid, s_ncnt, s_ready, s_inc, s_wr_en;
+    int s_rst_n, s_valid, s_ready, s_inc, s_wr_en;
     int exp_ready, exp_inc, exp_wr_en;
     int inc_in_block;
 
     task automatic drain_queue();
         while (!$q_empty(1)) begin
-            $q_pop(1, s_rst_n, s_valid, s_ncnt, s_ready, s_inc, s_wr_en);
-            $golden_entrada(s_rst_n, s_valid, s_ncnt, exp_ready, exp_inc, exp_wr_en);
+            $q_pop(1, s_rst_n, s_valid, s_ready, s_inc, s_wr_en);
+            $golden_entrada(s_rst_n, s_valid, exp_ready, exp_inc, exp_wr_en);
 
             if (!s_rst_n) inc_in_block = 0;
             else if (s_inc) inc_in_block++;
@@ -205,7 +201,6 @@ module tb_fsm_entrada_moore;
     logic              rst_n;
     valid_ready_m2s_t  m2s;
     valid_ready_s2m_t  s2m;
-    logic [ADDR_W:0]   next_count;
     logic              inc, wr_en;
     logic              drv_done, chk_done;
     int                tx_total, tx_aborted, pass_cnt, fail_cnt;
@@ -214,19 +209,19 @@ module tb_fsm_entrada_moore;
 
     tb_driver #(.ADDR_W(ADDR_W)) u_drv (
         .clk(clk), .rst_n(rst_n), .m2s(m2s), .s2m(s2m),
-        .next_count(next_count), .done(drv_done),
+        .done(drv_done),
         .tx_total(tx_total), .tx_aborted(tx_aborted)
     );
 
     fsm_entrada_moore #(.ADDR_W(ADDR_W)) dut (
         .clk(clk), .rst_n(rst_n),
         .valid_ready_in_m2s(m2s), .valid_ready_in_s2m(s2m),
-        .next_count(next_count), .inc(inc), .wr_en(wr_en)
+        .inc(inc), .wr_en(wr_en)
     );
 
     tb_monitor #(.ADDR_W(ADDR_W)) u_mon (
         .clk(clk), .rst_n(rst_n), .m2s(m2s), .s2m(s2m),
-        .next_count(next_count), .inc(inc), .wr_en(wr_en)
+        .inc(inc), .wr_en(wr_en)
     );
 
     tb_checker u_chk (

@@ -9,7 +9,6 @@ module fsm_rx_entrada_moore #(
     input  req_ack_m2s_t      req_ack_in_m2s_sync,
     output req_ack_s2m_t      req_ack_in_s2m,
     input  logic [ADDR_W:0]   count,
-    input  logic              out_done,
     output logic              wr_en,
     output logic              rx_done
 );

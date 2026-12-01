@@ -31,7 +31,6 @@ static PLI_INT32 golden_entrada_calltf(PLI_BYTE8 *user_data) {
 
     int rst_n      = get_int_arg(arg_iter);
     int in_valid   = get_int_arg(arg_iter);
-    int next_count = get_int_arg(arg_iter);
 
     int exp_in_ready = 0;
     int exp_inc      = 0;
@@ -45,7 +44,6 @@ static PLI_INT32 golden_entrada_calltf(PLI_BYTE8 *user_data) {
         exp_wr_en    = 0;
     } else {
         exp_in_ready = (golden_state == WR_ACCEPT) ? 1 : 0;
-        (void)next_count;
         exp_inc      = (golden_state == WR_ACCEPT) && in_valid ? 1 : 0;
         exp_wr_en    = exp_inc;
 

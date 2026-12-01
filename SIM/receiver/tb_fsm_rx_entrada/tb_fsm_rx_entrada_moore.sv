@@ -12,7 +12,6 @@ module tb_generator #(
     output logic              tx_valid,
     output logic              tx_in_req,
     output logic [ADDR_W:0]   tx_count,
-    output logic              tx_out_done,
     output logic              done
 );
     int step;
@@ -23,20 +22,19 @@ module tb_generator #(
             tx_valid    <= 1'b0;
             tx_in_req   <= 1'b0;
             tx_count    <= '0;
-            tx_out_done <= 1'b0;
             done        <= 1'b0;
         end else if (drv_ready && !done) begin
             tx_valid <= 1'b1;
             case (step)
-                0: begin tx_in_req <= 1'b0; tx_count <= 5'd0;  tx_out_done <= 1'b0; end
-                1: begin tx_in_req <= 1'b1; tx_count <= 5'd0;  tx_out_done <= 1'b0; end // RX_WAIT_REQ -> RX_WRITE
-                2: begin tx_in_req <= 1'b1; tx_count <= 5'd1;  tx_out_done <= 1'b0; end // RX_WRITE -> RX_ACK
-                3: begin tx_in_req <= 1'b0; tx_count <= 5'd1;  tx_out_done <= 1'b0; end // RX_ACK -> RX_WAIT_REQ
-                4: begin tx_in_req <= 1'b1; tx_count <= 5'd15; tx_out_done <= 1'b0; end // RX_WAIT_REQ -> RX_WRITE
-                5: begin tx_in_req <= 1'b1; tx_count <= 5'd16; tx_out_done <= 1'b0; end // RX_WRITE -> RX_ACK
-                6: begin tx_in_req <= 1'b0; tx_count <= 5'd16; tx_out_done <= 1'b0; end // RX_ACK -> RX_DONE_ST
-                7: begin tx_in_req <= 1'b0; tx_count <= 5'd16; tx_out_done <= 1'b0; end // RX_DONE_ST
-                8: begin tx_in_req <= 1'b0; tx_count <= 5'd0;  tx_out_done <= 1'b1; end // RX_DONE_ST -> RX_WAIT_REQ
+                0: begin tx_in_req <= 1'b0; tx_count <= 5'd0;  end
+                1: begin tx_in_req <= 1'b1; tx_count <= 5'd0;  end // RX_WAIT_REQ -> RX_WRITE
+                2: begin tx_in_req <= 1'b1; tx_count <= 5'd1;  end // RX_WRITE -> RX_ACK
+                3: begin tx_in_req <= 1'b0; tx_count <= 5'd1;  end // RX_ACK -> RX_WAIT_REQ
+                4: begin tx_in_req <= 1'b1; tx_count <= 5'd15; end // RX_WAIT_REQ -> RX_WRITE
+                5: begin tx_in_req <= 1'b1; tx_count <= 5'd16; end // RX_WRITE -> RX_ACK
+                6: begin tx_in_req <= 1'b0; tx_count <= 5'd16; end // RX_ACK -> RX_DONE_ST
+                7: begin tx_in_req <= 1'b0; tx_count <= 5'd16; end // RX_DONE_ST
+                8: begin tx_in_req <= 1'b0; tx_count <= 5'd0;  end // RX_DONE_ST
                 default: begin
                     tx_valid <= 1'b0;
                     done     <= 1'b1;
@@ -60,11 +58,9 @@ module tb_driver #(
     input  logic              tx_valid,
     input  logic              tx_in_req,
     input  logic [ADDR_W:0]   tx_count,
-    input  logic              tx_out_done,
     output logic              drv_ready,
     output req_ack_m2s_t      req_ack_in_m2s_sync,
-    output logic [ADDR_W:0]   count,
-    output logic              out_done
+    output logic [ADDR_W:0]   count
 );
     assign drv_ready = rst_n;
 
@@ -72,11 +68,9 @@ module tb_driver #(
         if (!rst_n) begin
             req_ack_in_m2s_sync <= '0;
             count       <= '0;
-            out_done    <= 1'b0;
         end else if (tx_valid) begin
             req_ack_in_m2s_sync.req <= tx_in_req;
             count           <= tx_count;
-            out_done        <= tx_out_done;
         end
     end
 endmodule
@@ -92,14 +86,12 @@ module tb_monitor #(
     input  req_ack_m2s_t      req_ack_in_m2s_sync,
     input  req_ack_s2m_t      req_ack_in_s2m,
     input  logic [ADDR_W:0]   count,
-    input  logic              out_done,
     input  logic              wr_en,
     input  logic              rx_done,
     output logic              mon_valid,
     output logic              mon_rst_n,
     output logic              mon_in_req,
     output logic [ADDR_W:0]   mon_count,
-    output logic              mon_out_done,
     output logic              mon_in_ack,
     output logic              mon_wr_en,
     output logic              mon_rx_done
@@ -109,7 +101,6 @@ module tb_monitor #(
         mon_rst_n    <= rst_n;
         mon_in_req   <= req_ack_in_m2s_sync.req;
         mon_count    <= count;
-        mon_out_done <= out_done;
         mon_in_ack   <= req_ack_in_s2m.ack;
         mon_wr_en    <= wr_en;
         mon_rx_done  <= rx_done;
@@ -127,7 +118,6 @@ module tb_checker #(
     input  logic              mon_rst_n,
     input  logic              mon_in_req,
     input  logic [ADDR_W:0]   mon_count,
-    input  logic              mon_out_done,
     input  logic              mon_in_ack,
     input  logic              mon_wr_en,
     input  logic              mon_rx_done,
@@ -149,7 +139,6 @@ module tb_checker #(
                 mon_rst_n,
                 mon_in_req,
                 mon_count,
-                mon_out_done,
                 exp_in_ack,
                 exp_wr_en,
                 exp_rx_done
@@ -162,7 +151,7 @@ module tb_checker #(
             end else begin
                 fail_count++;
                 $display("[FAIL] t=%0t req=%b cnt=%0d out_d=%b | duv(ack=%b wr=%b rx_d=%b) EXP(ack=%b wr=%b rx_d=%b)",
-                         $time, mon_in_req, mon_count, mon_out_done,
+                         $time, mon_in_req, mon_count,
                          mon_in_ack, mon_wr_en, mon_rx_done,
                          exp_in_ack[0], exp_wr_en[0], exp_rx_done[0]);
             end
@@ -192,13 +181,11 @@ module tb_fsm_rx_entrada_moore;
     logic              tx_valid;
     logic              tx_in_req;
     logic [ADDR_W:0]   tx_count;
-    logic              tx_out_done;
     logic              gen_done;
 
     req_ack_m2s_t      req_ack_in_m2s_sync;
     req_ack_s2m_t      req_ack_in_s2m;
     logic [ADDR_W:0]   count;
-    logic              out_done;
     logic              wr_en;
     logic              rx_done;
 
@@ -206,7 +193,6 @@ module tb_fsm_rx_entrada_moore;
     logic              mon_rst_n;
     logic              mon_in_req;
     logic [ADDR_W:0]   mon_count;
-    logic              mon_out_done;
     logic              mon_in_ack;
     logic              mon_wr_en;
     logic              mon_rx_done;

@@ -176,13 +176,13 @@ module tb_monitor #(
     input logic              rd_en
 );
     always @(posedge clk) begin
-        $q_push(1, int'(rst_n), int'(s2m.ack), int'(count), 0, int'(bram_rd_data),
+        $q_push(1, int'(rst_n), int'(s2m.ack), int'(count), int'(bram_rd_data),
                    int'(m2s.req), int'(dec), int'(rd_en), int'(m2s.data));
     end
 
     always @(negedge rst_n) begin
         #0.1;
-        $q_push(1, 0, int'(s2m.ack), int'(count), 0, int'(bram_rd_data),
+        $q_push(1, 0, int'(s2m.ack), int'(count), int'(bram_rd_data),
                    int'(m2s.req), int'(dec), int'(rd_en), int'(m2s.data));
     end
 endmodule
@@ -195,13 +195,13 @@ module tb_checker(
     output int   fail_cnt,
     output logic finished
 );
-    int s_rst_n, s_ack, s_cnt, s_ncnt, s_bram, s_req, s_dec, s_rd_en, s_data;
+    int s_rst_n, s_ack, s_cnt, s_bram, s_req, s_dec, s_rd_en, s_data;
     int exp_req, exp_dec, exp_rd_en, exp_data;
 
     task automatic drain_queue();
         while (!$q_empty(1)) begin
-            $q_pop(1, s_rst_n, s_ack, s_cnt, s_ncnt, s_bram, s_req, s_dec, s_rd_en, s_data);
-            $golden_saida(s_rst_n, s_ack, s_cnt, s_ncnt, s_bram,
+            $q_pop(1, s_rst_n, s_ack, s_cnt, s_bram, s_req, s_dec, s_rd_en, s_data);
+            $golden_saida(s_rst_n, s_ack, s_cnt, s_bram,
                           exp_req, exp_dec, exp_rd_en, exp_data);
 
             if (s_req !== exp_req || s_dec !== exp_dec ||

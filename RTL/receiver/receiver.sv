@@ -58,7 +58,6 @@ module receiver #(
         .req_ack_in_m2s_sync (req_ack_in_m2s_sync),
         .req_ack_in_s2m      (req_ack_in_s2m),
         .count       (count),
-        .out_done    (rx_out_m2s.out_done),
         .wr_en       (wr_en),
         .rx_done     (rx_out_m2s.rx_done)
     );
