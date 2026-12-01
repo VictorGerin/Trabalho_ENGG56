@@ -6,10 +6,13 @@ Sistema de comunicação assíncrona entre dois domínios de clock (`clk_a` e `c
 
 ## 1. Arquitetura Geral (`RTL/top.sv` e `RTL/interfaces.sv`)
 
-O módulo `top` integra o `sender` (`clk_a`) e o `receiver` (`clk_b`) através do barramento `REQ/ACK` e implementa a **Interface de Reset**:
+O módulo `top` integra o `sender` (`clk_a`) e o `receiver` (`clk_b`) através do barramento `REQ/ACK` e implementa a **Interface de Reset**.
 
-- **Reset Bridge**: ativação assíncrona (`negedge rst_n`) e desativação síncrona por 2 flip-flops em cada domínio, gerando `rst_n_sender` (`clk_a`) e `rst_n_receiver` (`clk_b`).
-- **Barramentos (`RTL/interfaces.sv`)**: definidos com `typedef struct packed` para agrupar os sinais por direção (`m2s` / `s2m`):
+**Portas do `top` (nomes da especificação):** `CLK_A`, `CLK_B`, `RST_N` (ativo baixo), `DATA_IN[15:0]`, `IN_VALID`, `IN_READY`, `RX_DONE`, `DATA_OUT[15:0]`, `OUT_VALID`, `OUT_READY`, `OUT_DONE`. Internamente as portas são ligadas aos barramentos em struct descritos abaixo.
+
+
+- **Reset Bridge**: ativação assíncrona (`negedge RST_N`) e desativação síncrona por 2 flip-flops em cada domínio, gerando `rst_n_sender` (`clk_a`) e `rst_n_receiver` (`clk_b`).
+- **Barramentos internos (`RTL/interfaces.sv`)**: definidos com `typedef struct packed` para agrupar os sinais por direção (`m2s` / `s2m`):
   - `valid_ready_in_*`: `valid`, `data [15:0]`, `ready` (entrada do `sender`).
   - `req_ack_*`: `req`, `data [15:0]`, `ack` (interconexão `sender` ↔ `receiver`).
   - `rx_out_*`: `rx_done`, `data_out [15:0]`, `out_valid`, `out_done`, `out_ready` (saída do `receiver`).
@@ -20,7 +23,7 @@ O módulo `top` integra o `sender` (`clk_a`) e o `receiver` (`clk_b`) através d
 
 Opera no domínio `clk_a` como uma FIFO síncrona na escrita e assíncrona na leitura:
 
-- **`fsm_entrada_moore.sv` (`VALID / READY`)**: aceita 1 palavra por ciclo quando `valid && ready` e há espaço (`next_count < DEPTH`), gerando `inc` e `wr_en` para gravar na BRAM.
+- **`fsm_entrada_moore.sv` (`VALID / READY`)**: aceita 1 palavra por ciclo quando `valid && ready`, gerando `inc` e `wr_en` para gravar na BRAM. Aceita **exatamente 16 palavras por reset** (contador `wr_total`): após a 16ª vai para `WR_DONE` e mantém `ready = 0` até o próximo reset.
 - **`fsm_saida_moore.sv` (`REQ / ACK` 4 fases)**: lê da BRAM quando `count > 0`, mantém `req = 1` e `data` estável até receber `ack = 1` (após sincronizador de 2 FFs em `sender.sv`), depois aguarda `ack = 0` (`RD_WAIT_ACK_LOW`) e gera `dec` para avançar `rd_ptr`.
 - **BRAM e Contadores (`sender.sv`)**: memória `16 x 16 bits` com `wr_ptr`, `rd_ptr`, `count` e `next_count` combinacional (`+1`, `-1` ou manter).
 
@@ -30,7 +33,7 @@ Opera no domínio `clk_a` como uma FIFO síncrona na escrita e assíncrona na le
 
 Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 palavras**:
 
-- **`fsm_rx_entrada_moore.sv` (`REQ / ACK` 4 fases)**: recebe `req` após sincronizador de 2 FFs em `receiver.sv`, grava `data` na BRAM, responde com `ack = 1` até `req == 0` e, ao completar 16 palavras, ativa `rx_done = 1` até o fim da drenagem (`out_done == 1`).
+- **`fsm_rx_entrada_moore.sv` (`REQ / ACK` 4 fases)**: recebe `req` após sincronizador de 2 FFs em `receiver.sv`, grava `data` na BRAM, responde com `ack = 1` até `req == 0` e, ao completar 16 palavras, ativa `rx_done = 1`, que **permanece ativo até o reset** (especificação 3.4).
 - **`fsm_rx_saida_moore.sv` (`VALID / READY`)**: ao detectar `rx_done == 1`, pré-carrega a 1ª palavra em `data_out` e ativa `out_valid = 1`; avança `rd_ptr` a cada `out_ready == 1` e gera o pulso `out_done = 1` ao concluir as 16 palavras.
 
 ---
@@ -45,19 +48,18 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 | Estado Atual | Condição | Próximo Estado |
 |---|---|---|
-| `WR_ACCEPT` | `valid_ready_in_m2s.valid && (next_count == DEPTH)` | `WR_FULL` |
+| `WR_ACCEPT` | `valid_ready_in_m2s.valid && (wr_total == DEPTH-1)` (16ª palavra) | `WR_DONE` |
 | `WR_ACCEPT` | Caso contrário | `WR_ACCEPT` |
-| `WR_FULL` | `next_count < DEPTH` | `WR_ACCEPT` |
-| `WR_FULL` | Caso contrário | `WR_FULL` |
+| `WR_DONE` | Incondicional (aguarda reset) | `WR_DONE` |
 
 **Tabela de Saídas (Moore)**
 
 | Estado | `valid_ready_in_s2m.ready` |
 |---|---|
 | `WR_ACCEPT` | `1` |
-| `WR_FULL` | `0` |
+| `WR_DONE` | `0` |
 
-*(Sinais de controle: `inc = (state == WR_ACCEPT) && valid_ready_in_m2s.valid`, `wr_en = inc`.)*
+*(Sinais de controle: `inc = (state == WR_ACCEPT) && valid_ready_in_m2s.valid`, `wr_en = inc`; `wr_total` incrementa a cada `inc` e zera no reset.)*
 
 ---
 
@@ -101,8 +103,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 | `RX_ACK` | `!req_ack_in_m2s_sync.req && (count == DEPTH)` | `RX_DONE_ST` |
 | `RX_ACK` | `!req_ack_in_m2s_sync.req && (count < DEPTH)` | `RX_WAIT_REQ` |
 | `RX_ACK` | `req_ack_in_m2s_sync.req` | `RX_ACK` |
-| `RX_DONE_ST` | `out_done` | `RX_WAIT_REQ` |
-| `RX_DONE_ST` | `!out_done` | `RX_DONE_ST` |
+| `RX_DONE_ST` | Incondicional (aguarda reset) | `RX_DONE_ST` |
 
 **Tabela de Saídas (Moore)**
 

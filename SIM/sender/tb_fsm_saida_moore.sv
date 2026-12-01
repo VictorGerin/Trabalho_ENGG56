@@ -33,16 +33,22 @@ module tb_generator #(
             case (step)
                 // Idle com fila vazia (count == 0)
                 0: begin tx_out_ack <= 1'b0; tx_count <= 5'd0; tx_next_count <= 5'd0; tx_bram_rd_data <= 16'h0000; end
-                // Fila recebe dado -> transição RD_IDLE -> RD_REQ, carrega 0xAAAA
+                // RD_IDLE -> RD_REQ (count > 0), carrega 0xAAAA
                 1: begin tx_out_ack <= 1'b0; tx_count <= 5'd2; tx_next_count <= 5'd2; tx_bram_rd_data <= 16'hAAAA; end
-                // Em RD_REQ sem ACK -> mantém estado e dado
+                // RD_REQ sem ACK -> mantém req e dado
                 2: begin tx_out_ack <= 1'b0; tx_count <= 5'd2; tx_next_count <= 5'd2; tx_bram_rd_data <= 16'hBBBB; end
-                // Em RD_REQ com ACK e next_count > 0 -> dec=1, continua em RD_REQ, carrega 0xBBBB
-                3: begin tx_out_ack <= 1'b1; tx_count <= 5'd2; tx_next_count <= 5'd1; tx_bram_rd_data <= 16'hBBBB; end
-                // Em RD_REQ com ACK e next_count == 0 -> dec=1, retorna para RD_IDLE
-                4: begin tx_out_ack <= 1'b1; tx_count <= 5'd1; tx_next_count <= 5'd0; tx_bram_rd_data <= 16'hCCCC; end
-                // Em RD_IDLE com fila vazia -> permanece em RD_IDLE
-                5: begin tx_out_ack <= 1'b0; tx_count <= 5'd0; tx_next_count <= 5'd0; tx_bram_rd_data <= 16'hDDDD; end
+                // RD_REQ com ACK -> dec=1, vai para RD_WAIT_ACK_LOW
+                3: begin tx_out_ack <= 1'b1; tx_count <= 5'd2; tx_next_count <= 5'd2; tx_bram_rd_data <= 16'hBBBB; end
+                // RD_WAIT_ACK_LOW com ACK ainda alto -> permanece
+                4: begin tx_out_ack <= 1'b1; tx_count <= 5'd1; tx_next_count <= 5'd1; tx_bram_rd_data <= 16'hBBBB; end
+                // ACK baixa e count > 0 -> RD_REQ, carrega 0xBBBB
+                5: begin tx_out_ack <= 1'b0; tx_count <= 5'd1; tx_next_count <= 5'd1; tx_bram_rd_data <= 16'hBBBB; end
+                // RD_REQ com ACK -> dec=1, RD_WAIT_ACK_LOW
+                6: begin tx_out_ack <= 1'b1; tx_count <= 5'd1; tx_next_count <= 5'd1; tx_bram_rd_data <= 16'hCCCC; end
+                // ACK baixa e count == 0 -> RD_IDLE
+                7: begin tx_out_ack <= 1'b0; tx_count <= 5'd0; tx_next_count <= 5'd0; tx_bram_rd_data <= 16'hCCCC; end
+                // RD_IDLE com fila vazia -> permanece
+                8: begin tx_out_ack <= 1'b0; tx_count <= 5'd0; tx_next_count <= 5'd0; tx_bram_rd_data <= 16'hDDDD; end
                 default: begin
                     tx_valid <= 1'b0;
                     done     <= 1'b1;
@@ -239,17 +245,22 @@ module tb_fsm_saida_moore;
     tb_generator #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_generator (.done(gen_done), .*);
     tb_driver    #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_driver    (.*);
 
+    // Adaptação sinais planos <-> structs do DUV
+    req_ack_s2m_t duv_ack_s2m;
+    req_ack_m2s_t duv_req_m2s;
+    assign duv_ack_s2m.ack = out_ack;
+    assign out_req         = duv_req_m2s.req;
+    assign out_data        = duv_req_m2s.data;
+
     fsm_saida_moore #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) duv (
         .clk          (clk),
         .rst_n        (rst_n),
-        .out_ack      (out_ack),
+        .req_ack_out_s2m_sync (duv_ack_s2m),
         .count        (count),
-        .next_count   (next_count),
         .bram_rd_data (bram_rd_data),
-        .out_req      (out_req),
+        .req_ack_out_m2s      (duv_req_m2s),
         .dec          (dec),
-        .rd_en        (rd_en),
-        .out_data     (out_data)
+        .rd_en        (rd_en)
     );
 
     tb_monitor #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_monitor (.*);

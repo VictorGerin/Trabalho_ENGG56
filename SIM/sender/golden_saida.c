@@ -3,6 +3,7 @@
 
 #define RD_IDLE 0
 #define RD_REQ  1
+#define RD_WAIT_ACK_LOW 2
 
 static int golden_state = RD_IDLE;
 static int golden_out_data = 0;
@@ -59,16 +60,15 @@ static PLI_INT32 golden_saida_calltf(PLI_BYTE8 *user_data) {
                 next_state = RD_REQ;
                 load_data  = 1;
             }
-        } else {
-            if (exp_dec) {
-                if (next_count > 0) {
-                    next_state = RD_REQ;
-                    load_data  = 1;
-                } else {
-                    next_state = RD_IDLE;
-                }
+        } else if (golden_state == RD_REQ) {
+            if (exp_dec) next_state = RD_WAIT_ACK_LOW;   /* fase 2: ACK=1 */
+        } else { /* RD_WAIT_ACK_LOW: fase 4, espera ACK=0 */
+            if (!out_ack) {
+                if (count > 0) { next_state = RD_REQ; load_data = 1; }
+                else           { next_state = RD_IDLE; }
             }
         }
+        (void)next_count;
 
         exp_rd_en    = load_data;
         golden_state = next_state;

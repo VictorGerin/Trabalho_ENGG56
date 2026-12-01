@@ -203,12 +203,19 @@ module tb_fsm_entrada_moore;
     tb_generator #(.ADDR_W(ADDR_W)) u_generator (.done(gen_done), .*);
     tb_driver #(.ADDR_W(ADDR_W)) u_driver (.*);
 
+    // Adaptação sinais planos <-> structs do DUV
+    valid_ready_m2s_t duv_vr_m2s;
+    valid_ready_s2m_t duv_vr_s2m;
+    assign duv_vr_m2s.valid = in_valid;
+    assign duv_vr_m2s.data  = 16'h0000;
+    assign in_ready         = duv_vr_s2m.ready;
+
     fsm_entrada_moore #(.ADDR_W(ADDR_W)) duv (
         .clk        (clk),
         .rst_n      (rst_n),
-        .in_valid   (in_valid),
+        .valid_ready_in_m2s (duv_vr_m2s),
         .next_count (next_count),
-        .in_ready   (in_ready),
+        .valid_ready_in_s2m (duv_vr_s2m),
         .inc        (inc),
         .wr_en      (wr_en)
     );
