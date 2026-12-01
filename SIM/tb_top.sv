@@ -75,20 +75,10 @@ module tb_top;
     real half_period_b = 5.0;
     real phase_shift_b = 0.0;
 
-    logic              in_valid;
-    logic [DATA_W-1:0] in_data;
-    logic              out_ready;
-
-    logic              in_ready;
-    logic              rx_done;
-    logic [DATA_W-1:0] data_out;
-    logic              out_valid;
-    logic              out_done;
-
-    // Interconexão Sender <-> Receiver
-    logic              link_req;
-    logic              link_ack;
-    logic [DATA_W-1:0] link_data;
+    // 3 barramentos SystemVerilog
+    valid_ready_if #(.DATA_W(DATA_W)) in_bus   ();
+    req_ack_if     #(.DATA_W(DATA_W)) link_bus ();
+    rx_out_if      #(.DATA_W(DATA_W)) out_bus  ();
 
     initial begin
         clk_a = 1'b0;
@@ -108,12 +98,12 @@ module tb_top;
     ) u_sender (
         .clk      (clk_a),
         .rst_n    (rst_n),
-        .in_valid (in_valid),
-        .in_ready (in_ready),
-        .in_data  (in_data),
-        .out_req  (link_req),
-        .out_ack  (link_ack),
-        .out_data (link_data)
+        .in_valid (in_bus.valid),
+        .in_ready (in_bus.ready),
+        .in_data  (in_bus.data),
+        .out_req  (link_bus.req),
+        .out_ack  (link_bus.ack),
+        .out_data (link_bus.data)
     );
 
     receiver #(
@@ -123,26 +113,26 @@ module tb_top;
     ) u_receiver (
         .clk       (clk_b),
         .rst_n     (rst_n),
-        .in_req    (link_req),
-        .in_ack    (link_ack),
-        .in_data   (link_data),
-        .rx_done   (rx_done),
-        .out_ready (out_ready),
-        .data_out  (data_out),
-        .out_valid (out_valid),
-        .out_done  (out_done)
+        .in_req    (link_bus.req),
+        .in_ack    (link_bus.ack),
+        .in_data   (link_bus.data),
+        .rx_done   (out_bus.rx_done),
+        .out_ready (out_bus.out_ready),
+        .data_out  (out_bus.data_out),
+        .out_valid (out_bus.out_valid),
+        .out_done  (out_bus.out_done)
     );
 
     tb_checker #(.DATA_W(DATA_W)) u_checker (
         .clk_a     (clk_a),
         .clk_b     (clk_b),
         .rst_n     (rst_n),
-        .in_valid  (in_valid),
-        .in_ready  (in_ready),
-        .in_data   (in_data),
-        .out_valid (out_valid),
-        .out_ready (out_ready),
-        .data_out  (data_out)
+        .in_valid  (in_bus.valid),
+        .in_ready  (in_bus.ready),
+        .in_data   (in_bus.data),
+        .out_valid (out_bus.out_valid),
+        .out_ready (out_bus.out_ready),
+        .data_out  (out_bus.data_out)
     );
 
     task automatic run_scenario(
@@ -156,10 +146,10 @@ module tb_top;
         half_period_b = hp_b;
 
         u_checker.reset_counts();
-        rst_n     = 1'b0;
-        in_valid  = 1'b0;
-        in_data   = 16'h0000;
-        out_ready = 1'b0;
+        rst_n             = 1'b0;
+        in_bus.valid      = 1'b0;
+        in_bus.data       = 16'h0000;
+        out_bus.out_ready = 1'b0;
         repeat (4) @(posedge clk_a);
         repeat (4) @(posedge clk_b);
         rst_n = 1'b1;
@@ -167,43 +157,43 @@ module tb_top;
         // Envia 16 palavras no domínio clk_a
         for (i = 0; i < 16; i++) begin
             @(negedge clk_a);
-            in_valid = 1'b1;
-            in_data  = base_val + i[15:0];
+            in_bus.valid = 1'b1;
+            in_bus.data  = base_val + i[15:0];
             @(posedge clk_a);
-            while (!in_ready) @(posedge clk_a);
+            while (!in_bus.ready) @(posedge clk_a);
         end
         @(negedge clk_a);
-        in_valid = 1'b0;
-        in_data  = 16'h0000;
+        in_bus.valid = 1'b0;
+        in_bus.data  = 16'h0000;
 
         // Aguarda rx_done no domínio clk_b (com timeout)
         begin : wait_rx_blk
             int tmo;
             tmo = 0;
-            while (!rx_done && tmo < 2000) begin
+            while (!out_bus.rx_done && tmo < 2000) begin
                 @(posedge clk_b);
                 tmo++;
             end
-            if (!rx_done)
+            if (!out_bus.rx_done)
                 $display("[TIMEOUT rx_done] %s em t=%0t", name, $time);
         end
 
         // Consome 16 palavras no domínio clk_b
         @(negedge clk_b);
-        out_ready = 1'b1;
+        out_bus.out_ready = 1'b1;
         begin : wait_out_blk
             int tmo;
             tmo = 0;
-            while (!out_done && tmo < 200) begin
+            while (!out_bus.out_done && tmo < 200) begin
                 @(posedge clk_b);
                 tmo++;
             end
-            if (!out_done)
+            if (!out_bus.out_done)
                 $display("[TIMEOUT out_done] %s em t=%0t", name, $time);
         end
 
         @(negedge clk_b);
-        out_ready = 1'b0;
+        out_bus.out_ready = 1'b0;
         repeat (2) @(posedge clk_b);
 
         $display("[CENARIO] %-32s | recebidas=%0d/16", name, u_checker.rx_word_idx);

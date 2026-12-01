@@ -41,7 +41,7 @@ run_sender: SIM/sender/golden_sender.vpi SIM/sender/tb_sender.vvp
 SIM/golden_top.vpi: SIM/golden_top.c
 	cd SIM && $(IVERILOG_VPI) golden_top.c
 
-SIM/tb_top.vvp: RTL/sender/fsm_entrada_moore.v RTL/sender/fsm_saida_moore.v RTL/sender/sender.v RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.v SIM/tb_top.sv
+SIM/tb_top.vvp: RTL/sender/fsm_entrada_moore.v RTL/sender/fsm_saida_moore.v RTL/sender/sender.v RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.v SIM/tb_interfaces.sv SIM/tb_top.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
 run_top: SIM/golden_top.vpi SIM/tb_top.vvp
