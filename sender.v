@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-module fifo_bram_top #(
+module sender #(
     parameter DATA_W = 16,
     parameter DEPTH  = 16,
     parameter ADDR_W = 4
@@ -91,3 +91,4 @@ module fifo_bram_top #(
         end
     end
 endmodule
+
