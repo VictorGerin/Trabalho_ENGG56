@@ -325,7 +325,7 @@ module tb_top;
     tb_checker #(.DATA_W(DATA_W)) u_checker (.*);
 
     initial begin
-        $dumpfile("SIM/tb_top.vcd");
+        $dumpfile("SIM/tb_top/tb_top.vcd");
         $dumpvars(0, tb_top);
 
         wait (gen_done);

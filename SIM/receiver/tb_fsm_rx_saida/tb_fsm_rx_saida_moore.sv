@@ -252,7 +252,7 @@ module tb_fsm_rx_saida_moore;
     tb_checker #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_checker (.*);
 
     initial begin
-        $dumpfile("SIM/tb_fsm_rx_saida_moore.vcd");
+        $dumpfile("SIM/receiver/tb_fsm_rx_saida/tb_fsm_rx_saida_moore.vcd");
         $dumpvars(0, tb_fsm_rx_saida_moore);
 
         rst_n = 1'b0;

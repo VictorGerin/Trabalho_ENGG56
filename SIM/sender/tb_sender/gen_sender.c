@@ -1,6 +1,6 @@
 #include <vpi_user.h>
 #include <stddef.h>
-#include "../vpi_rng.h"
+#include "../../common/vpi_rng.h"
 
 /*
  * Generator do Sender em C (VPI).

@@ -243,7 +243,7 @@ module tb_receiver;
     tb_checker #(.DATA_W(DATA_W)) u_checker (.*);
 
     initial begin
-        $dumpfile("SIM/tb_receiver.vcd");
+        $dumpfile("SIM/receiver/tb_receiver/tb_receiver.vcd");
         $dumpvars(0, tb_receiver);
 
         rst_n = 1'b0;

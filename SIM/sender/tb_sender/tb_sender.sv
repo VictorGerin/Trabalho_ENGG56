@@ -38,7 +38,7 @@ localparam int RST_ACK_LO = 4;
 localparam int RST_DONE   = 5;
 
 // -----------------------------------------------------------------------------
-// 1. GENERATOR: os casos vêm do C (SIM/sender/gen_sender.c, via VPI)
+// 1. GENERATOR: os casos vêm do C (SIM/sender/tb_sender/gen_sender.c, via VPI)
 //    +NRAND=<n>  transações aleatórias extras (padrão 200)
 //    +SEED=<n>   semente dos casos aleatórios (padrão 12648430)
 // -----------------------------------------------------------------------------
@@ -472,7 +472,7 @@ module tb_sender;
     int total_fail;
 
     initial begin
-        $dumpfile("SIM/tb_sender.vcd");
+        $dumpfile("SIM/sender/tb_sender/tb_sender.vcd");
         $dumpvars(0, tb_sender);
 
         wait (done === 1'b1);

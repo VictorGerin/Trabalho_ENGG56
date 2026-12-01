@@ -228,7 +228,7 @@ module tb_fsm_rx_entrada_moore;
     tb_checker #(.ADDR_W(ADDR_W)) u_checker (.*);
 
     initial begin
-        $dumpfile("SIM/tb_fsm_rx_entrada_moore.vcd");
+        $dumpfile("SIM/receiver/tb_fsm_rx_entrada/tb_fsm_rx_entrada_moore.vcd");
         $dumpvars(0, tb_fsm_rx_entrada_moore);
 
         rst_n = 1'b0;
