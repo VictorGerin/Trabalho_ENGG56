@@ -41,19 +41,22 @@ module tb_generator #(
                 // Escrita e leitura simultâneas
                 7: begin tx_in_valid <= 1'b1; tx_in_data <= 16'h4444; tx_out_ack <= 1'b1; end
                 8: begin tx_in_valid <= 1'b0; tx_in_data <= 16'h0000; tx_out_ack <= 1'b1; end
+                // Aguarda 2 ciclos para esvaziar o sincronizador de out_ack
+                9: begin tx_in_valid <= 1'b0; tx_in_data <= 16'h0000; tx_out_ack <= 1'b0; end
+                10: begin tx_in_valid <= 1'b0; tx_in_data <= 16'h0000; tx_out_ack <= 1'b0; end
                 default: begin
-                    if (step >= 9 && step <= 24) begin
+                    if (step >= 11 && step <= 26) begin
                         // Enche a fila com 16 palavras (0xA000..0xA00F)
                         tx_in_valid <= 1'b1;
-                        tx_in_data  <= 16'hA000 + (step - 9);
+                        tx_in_data  <= 16'hA000 + (step - 11);
                         tx_out_ack  <= 1'b0;
-                    end else if (step == 25 || step == 26) begin
+                    end else if (step == 27 || step == 28) begin
                         // Tentativa de escrita com fila cheia (in_ready deve ser 0)
                         tx_in_valid <= 1'b1;
                         tx_in_data  <= 16'hDEAD;
                         tx_out_ack  <= 1'b0;
-                    end else if (step >= 27 && step <= 43) begin
-                        // Drena as 16 palavras da fila
+                    end else if (step >= 29 && step <= 47) begin
+                        // Drena as 16 palavras da fila (+2 ciclos do sincronizador)
                         tx_in_valid <= 1'b0;
                         tx_in_data  <= 16'h0000;
                         tx_out_ack  <= 1'b1;

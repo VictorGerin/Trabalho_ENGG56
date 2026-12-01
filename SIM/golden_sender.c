@@ -15,6 +15,8 @@ static int count  = 0;
 static int fsm_in_state  = WR_ACCEPT;
 static int fsm_out_state = RD_IDLE;
 static int out_data_reg  = 0;
+static int out_ack_ff1   = 0;
+static int out_ack_sync  = 0;
 
 static int get_int_arg(vpiHandle arg_iter) {
     vpiHandle arg = vpi_scan(arg_iter);
@@ -53,6 +55,8 @@ static PLI_INT32 golden_sender_calltf(PLI_BYTE8 *user_data) {
         fsm_in_state  = WR_ACCEPT;
         fsm_out_state = RD_IDLE;
         out_data_reg  = 0;
+        out_ack_ff1   = 0;
+        out_ack_sync  = 0;
 
         exp_in_ready = 1;
         exp_out_req  = 0;
@@ -62,7 +66,7 @@ static PLI_INT32 golden_sender_calltf(PLI_BYTE8 *user_data) {
         exp_out_req  = (fsm_out_state == RD_REQ) ? 1 : 0;
         exp_out_data = out_data_reg;
 
-        int dec = (fsm_out_state == RD_REQ) && out_ack && (count > 0);
+        int dec = (fsm_out_state == RD_REQ) && out_ack_sync && (count > 0);
         int inc = (fsm_in_state == WR_ACCEPT) && in_valid;
         int wr_en = inc;
 
@@ -117,6 +121,9 @@ static PLI_INT32 golden_sender_calltf(PLI_BYTE8 *user_data) {
         if (dec) {
             rd_ptr = (rd_ptr + 1) & 0xF;
         }
+
+        out_ack_sync = out_ack_ff1;
+        out_ack_ff1  = out_ack;
     }
 
     put_int_arg(arg_iter, exp_in_ready);

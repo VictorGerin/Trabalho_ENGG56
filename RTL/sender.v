@@ -31,6 +31,20 @@ module sender #(
     wire            rd_en;
     reg  [ADDR_W:0] next_count;
 
+    // Sincronizador de 2 estágios para out_ack
+    reg             out_ack_ff1;
+    reg             out_ack_sync;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            out_ack_ff1  <= 1'b0;
+            out_ack_sync <= 1'b0;
+        end else begin
+            out_ack_ff1  <= out_ack;
+            out_ack_sync <= out_ack_ff1;
+        end
+    end
+
     // Endereço efetivo de leitura para pré-buscar o próximo dado quando dec == 1
     wire [ADDR_W-1:0] eff_rd_addr = dec ? (rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1}) : rd_ptr;
     wire [DATA_W-1:0] bram_rd_data = bram[eff_rd_addr];
@@ -62,7 +76,7 @@ module sender #(
     ) u_fsm_out (
         .clk          (clk),
         .rst_n        (rst_n),
-        .out_ack      (out_ack),
+        .out_ack      (out_ack_sync),
         .count        (count),
         .next_count   (next_count),
         .bram_rd_data (bram_rd_data),
