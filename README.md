@@ -23,7 +23,7 @@ O módulo `top` integra o `sender` (`clk_a`) e o `receiver` (`clk_b`) através d
 
 Opera no domínio `clk_a` como uma FIFO síncrona na escrita e assíncrona na leitura:
 
-- **`fsm_entrada_moore.sv` (`VALID / READY`)**: aceita 1 palavra por ciclo quando `valid && ready`, gerando `inc` e `wr_en` para gravar na BRAM. Aceita **exatamente 16 palavras por reset** (contador `wr_total`): após a 16ª vai para `WR_DONE` e mantém `ready = 0` até o próximo reset.
+- **`fsm_entrada_moore.sv` (`VALID / READY`)**: aceita 1 palavra por ciclo quando `valid && ready`, gerando `inc` e `wr_en` para gravar na BRAM. Após o reset fica 1 ciclo em `WR_IDLE` (`ready = 0`, nada é aceito durante o reset). Aceita **exatamente 16 palavras por reset** (contador `wr_total`): após a 16ª vai para `WR_DONE` e mantém `ready = 0` até o próximo reset.
 - **`fsm_saida_moore.sv` (`REQ / ACK` 4 fases)**: lê da BRAM quando `count > 0`, mantém `req = 1` e `data` estável até receber `ack = 1` (após sincronizador de 2 FFs em `sender.sv`), depois aguarda `ack = 0` (`RD_WAIT_ACK_LOW`) e gera `dec` para avançar `rd_ptr`.
 - **BRAM e Contadores (`sender.sv`)**: memória `16 x 16 bits` com `wr_ptr`, `rd_ptr`, `count` e `next_count` combinacional (`+1`, `-1` ou manter).
 
@@ -48,6 +48,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 | Estado Atual | Condição | Próximo Estado |
 |---|---|---|
+| `WR_IDLE` (reset) | Incondicional | `WR_ACCEPT` |
 | `WR_ACCEPT` | `valid_ready_in_m2s.valid && (wr_total == DEPTH-1)` (16ª palavra) | `WR_DONE` |
 | `WR_ACCEPT` | Caso contrário | `WR_ACCEPT` |
 | `WR_DONE` | Incondicional (aguarda reset) | `WR_DONE` |
@@ -56,6 +57,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 | Estado | `valid_ready_in_s2m.ready` |
 |---|---|
+| `WR_IDLE` | `0` |
 | `WR_ACCEPT` | `1` |
 | `WR_DONE` | `0` |
 
@@ -145,6 +147,24 @@ Todos os testbenches seguem a metodologia **CI-Brasil** (`Generator -> Driver ->
 - **Sistema Completo (`SIM/tb_top.sv` + `SIM/golden_top.c`)**: valida a transferência ponta a ponta em 8 cenários (clocks iguais em fase/defasados, `A > B`, `B > A`, `A >> B`, `B >> A`, `valid` lento e rajada + desaceleração) e gera waveform em `SIM/tb_top.vcd`.
 - **Sender (`SIM/sender/`)**: `tb_sender.sv` (`golden_sender.c`), `tb_fsm_entrada_moore.sv` (`golden_entrada.c`), `tb_fsm_saida_moore.sv` (`golden_saida.c`).
 - **Receiver (`SIM/receiver/`)**: `tb_receiver.sv` (`golden_receiver.c`), `tb_fsm_rx_entrada_moore.sv` (`golden_rx_entrada.c`), `tb_fsm_rx_saida_moore.sv` (`golden_rx_saida.c`).
+
+### Testbench do Sender por transação (`SIM/sender/tb_sender.sv`)
+
+Cada item da fila VPI 0 descreve uma **transação completa** (bloco de 16 palavras começando com reset). O Driver gera os sinais a partir do descritor; o Checker compara as palavras que entraram (`valid && ready`) com as que saíram no REQ/ACK usando o modelo ouro `$golden_sender` (nível de transação).
+
+| Campo do descritor | Significado |
+|---|---|
+| `n_words` | Palavras que o Driver tenta enviar (>16 testa o bloqueio) |
+| `data_mode`, `seed` | Padrão de dados: INC, RAND, 0x0000, 0xFFFF, 0xAAAA/0x5555, walking-1, walking-0 |
+| `in_gap_min/max` | Ciclos sem VALID entre palavras |
+| `ack_rise_min/max`, `ack_fall_min/max` | Atraso do ACK para subir/cair (emula o Receiver) |
+| `ack_hold` | Segura o ACK até N palavras entrarem (16 = memória cheia) |
+| `rst_point`, `rst_arg`, `rst_len` | Reset no meio (captura, REQ alto, ACK alto, esperando ACK cair, após o fim) e duração |
+| `spurious_ack`, `valid_at_rst`, `noise` | ACK falso sem REQ, VALID alto no reset, ruído em `DATA_IN` fora do handshake |
+
+**Casos (35 transações):** nominal; entrada rápida/ACK lento e vice-versa; memória cheia; 4 aleatórios; ACK mínimo e muito lento; 17 e 20 palavras; VALID no reset; 5 padrões de dados; ruído; reset em 5 pontos da transação; reset curto (1 ns) e longo; transações consecutivas; ACK falso; ACK demorando a cair.
+
+**Verificações do Monitor:** dado estável do REQ↑ até o ACK↓ (*bundled-data*), ordem das 4 fases, REQ não sobe com ACK alto, no máximo 16 REQs, `IN_READY` baixo depois de 16 palavras e durante o reset.
 
 ### Como Executar
 

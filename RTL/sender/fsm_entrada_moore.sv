@@ -1,6 +1,7 @@
 `timescale 1ns / 1ps
 
 // FSM de entrada do Sender (VALID / READY - domínio clk_a)
+// Reset -> WR_IDLE (ready = 0, nada é aceito durante o reset) -> WR_ACCEPT.
 // Aceita exatamente DEPTH (16) palavras por ciclo de reset. Após a 16ª palavra
 // aceita, vai para WR_DONE e mantém ready = 0 até o próximo reset.
 module fsm_entrada_moore #(
@@ -16,9 +17,10 @@ module fsm_entrada_moore #(
 );
     localparam int DEPTH = (1 << ADDR_W);
 
-    typedef enum logic {
-        WR_ACCEPT = 1'b0,
-        WR_DONE   = 1'b1
+    typedef enum logic [1:0] {
+        WR_IDLE   = 2'd0,
+        WR_ACCEPT = 2'd1,
+        WR_DONE   = 2'd2
     } state_t;
 
     state_t state, next_state;
@@ -36,6 +38,9 @@ module fsm_entrada_moore #(
     always_comb begin
         next_state = state;
         case (state)
+            WR_IDLE: begin
+                next_state = WR_ACCEPT; // 1 ciclo após o reset
+            end
             WR_ACCEPT: begin
                 if (inc && (wr_total == DEPTH - 1))
                     next_state = WR_DONE;
@@ -43,13 +48,13 @@ module fsm_entrada_moore #(
             WR_DONE: begin
                 next_state = WR_DONE; // bloco completo: aguarda reset
             end
-            default: next_state = WR_ACCEPT;
+            default: next_state = WR_IDLE;
         endcase
     end
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            state    <= WR_ACCEPT;
+            state    <= WR_IDLE;
             wr_total <= '0;
         end else begin
             state <= next_state;
