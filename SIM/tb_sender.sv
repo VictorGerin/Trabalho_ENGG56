@@ -42,8 +42,25 @@ module tb_generator #(
                 7: begin tx_in_valid <= 1'b1; tx_in_data <= 16'h4444; tx_out_ack <= 1'b1; end
                 8: begin tx_in_valid <= 1'b0; tx_in_data <= 16'h0000; tx_out_ack <= 1'b1; end
                 default: begin
-                    tx_valid <= 1'b0;
-                    done     <= 1'b1;
+                    if (step >= 9 && step <= 24) begin
+                        // Enche a fila com 16 palavras (0xA000..0xA00F)
+                        tx_in_valid <= 1'b1;
+                        tx_in_data  <= 16'hA000 + (step - 9);
+                        tx_out_ack  <= 1'b0;
+                    end else if (step == 25 || step == 26) begin
+                        // Tentativa de escrita com fila cheia (in_ready deve ser 0)
+                        tx_in_valid <= 1'b1;
+                        tx_in_data  <= 16'hDEAD;
+                        tx_out_ack  <= 1'b0;
+                    end else if (step >= 27 && step <= 43) begin
+                        // Drena as 16 palavras da fila
+                        tx_in_valid <= 1'b0;
+                        tx_in_data  <= 16'h0000;
+                        tx_out_ack  <= 1'b1;
+                    end else begin
+                        tx_valid <= 1'b0;
+                        done     <= 1'b1;
+                    end
                 end
             endcase
             step <= step + 1;
