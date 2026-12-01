@@ -38,68 +38,29 @@ localparam int RST_ACK_LO = 4;
 localparam int RST_DONE   = 5;
 
 // -----------------------------------------------------------------------------
-// 1. GENERATOR: descreve os casos de teste e enfileira os descritores (fila 0)
+// 1. GENERATOR: os casos vêm do C (SIM/sender/gen_sender.c, via VPI)
+//    +NRAND=<n>  transações aleatórias extras (padrão 200)
+//    +SEED=<n>   semente dos casos aleatórios (padrão 12648430)
 // -----------------------------------------------------------------------------
 module tb_generator;
-    int n;   // número de transações geradas; também é o id da próxima
-
-    // Task estática: chamada em sequência por um único initial, sem reentrância
-    task txn(
-        input string name,
-        input int n_words, input int data_mode, input int seed,
-        input int gmin, input int gmax,
-        input int rmin, input int rmax, input int fmin, input int fmax,
-        input int hold = 0,
-        input int rst_point = RST_NONE, input int rst_arg = 0, input int rst_len = 3,
-        input int spurious = 0, input int valid_at_rst = 0, input int noise = 0
-    );
-        n++;   // id sequencial: 1, 2, 3...
-        $q_push(0, n, n_words, data_mode, seed, gmin, gmax, rmin, rmax, fmin, fmax,
-                hold, rst_point, rst_arg, rst_len, spurious, valid_at_rst, noise);
-        $display("  [%2d] %s", n, name);
-    endtask
+    int f [0:16];   // campos do descritor (mesma ordem da fila VPI 0)
+    int ok, n, nrand, seed;
 
     initial begin
-        n = 0;
+        if (!$value$plusargs("NRAND=%d", nrand)) nrand = 200;
+        if (!$value$plusargs("SEED=%d",  seed))  seed  = 32'hC0FFEE;
         $q_clear(0);
-        $display("Casos de teste (transações de 16 palavras):");
-        //                                                     n  mode seed      gap      rise      fall
-        txn("Nominal (sem intervalos)",                    16, 0, 16'h1000,  0, 0,    0, 0,     0, 0);
-        txn("Entrada rápida, ACK lento",                   16, 0, 16'h2000,  0, 0,   10, 20,   10, 20);
-        txn("Entrada lenta, ACK rápido",                   16, 0, 16'h3000,  8, 15,   0, 0,     0, 0);
-        txn("Memória cheia (ACK só após 16 palavras)",     16, 0, 16'h4000,  0, 0,    0, 1,     0, 1, 16);
-        txn("Aleatório seed A",                            16, 1, 32'h1234,  0, 6,    0, 12,    0, 12, 0, RST_NONE, 0, 3, 0, 0, 1);
-        txn("Aleatório seed B",                            16, 1, 32'hBEEF,  0, 6,    0, 12,    0, 12, 0, RST_NONE, 0, 3, 0, 0, 1);
-        txn("Aleatório seed C",                            16, 1, 32'h0F0F,  0, 3,    0, 30,    0, 30, 0, RST_NONE, 0, 3, 0, 0, 1);
-        txn("Aleatório seed D",                            16, 1, 32'h7777,  0, 20,   0, 3,     0, 3,  0, RST_NONE, 0, 3, 0, 0, 1);
-        txn("ACK com atraso mínimo",                       16, 0, 16'h9000,  0, 0,    0, 0,     0, 0);
-        txn("ACK muito lento (150-300 ciclos)",           16, 0, 16'hA000,  0, 2,  150, 300, 150, 300);
-        txn("17 palavras (17ª deve ser bloqueada)",       17, 0, 16'hB000,  0, 0,    2, 4,     2, 4);
-        txn("20 palavras com memória cheia",              20, 0, 16'hC000,  0, 0,    0, 0,     0, 0, 16);
-        txn("20 palavras com ACK rápido",                 20, 0, 16'hD000,  0, 1,    0, 0,     0, 0);
-        txn("IN_VALID alto durante o reset",              16, 0, 16'hE000,  0, 0,    1, 2,     1, 2, 0, RST_NONE, 0, 5, 0, 1);
-        txn("Padrão 0x0000",                              16, 2, 0,         0, 2,    0, 3,     0, 3);
-        txn("Padrão 0xFFFF",                              16, 3, 0,         0, 2,    0, 3,     0, 3);
-        txn("Padrão 0xAAAA/0x5555",                       16, 4, 0,         0, 2,    0, 3,     0, 3);
-        txn("Padrão walking-1",                           16, 5, 0,         0, 2,    0, 3,     0, 3);
-        txn("Padrão walking-0",                           16, 6, 0,         0, 2,    0, 3,     0, 3);
-        txn("DATA_IN com ruído fora do handshake",        16, 0, 16'h5000,  2, 5,    0, 5,     0, 5, 0, RST_NONE, 0, 3, 0, 0, 1);
-        txn("Reset durante a captura (5 palavras)",       16, 0, 16'h6000,  0, 0,    0, 0,     0, 0, 16, RST_IN_K, 5);
-        txn("Reset durante a captura (9 palavras)",       16, 0, 16'h6100,  1, 3,    2, 4,     2, 4, 0, RST_IN_K, 9);
-        txn("Reset com REQ alto (antes do ACK)",          16, 0, 16'h7000,  0, 0,   10, 10,    1, 1, 0, RST_REQ_HI, 3);
-        txn("Reset com ACK alto",                         16, 0, 16'h7100,  0, 0,    2, 2,     6, 6, 0, RST_ACK_HI, 7);
-        txn("Reset esperando ACK cair",                   16, 0, 16'h7200,  0, 0,    1, 1,    10, 10, 0, RST_ACK_LO, 10);
-        txn("Reset após o fim do bloco",                  16, 0, 16'h8000,  0, 0,    0, 2,     0, 2, 0, RST_DONE);
-        txn("Nova transação completa após resets",        16, 1, 32'h4242,  0, 4,    0, 4,     0, 4);
-        txn("Reset curto (pulso de 1 ns)",                16, 0, 16'h8100,  0, 0,    0, 2,     0, 2, 0, RST_NONE, 0, 0);
-        txn("Reset longo (50 ciclos)",                    16, 0, 16'h8200,  0, 0,    0, 2,     0, 2, 0, RST_NONE, 0, 50);
-        txn("Pulso de reset curto no meio da captura",    16, 0, 16'h8300,  1, 2,    0, 2,     0, 2, 0, RST_IN_K, 6, 0);
-        txn("Consecutiva 1",                              16, 0, 16'h9100,  0, 1,    0, 1,     0, 1);
-        txn("Consecutiva 2",                              16, 0, 16'h9200,  0, 1,    0, 1,     0, 1);
-        txn("Consecutiva 3",                              16, 0, 16'h9300,  0, 1,    0, 1,     0, 1);
-        txn("ACK falso sem REQ no início",                16, 0, 16'hF000,  0, 0,    0, 2,     0, 2, 0, RST_NONE, 0, 3, 6);
-        txn("ACK demora a cair (40-60 ciclos)",           16, 0, 16'hF100,  0, 0,    0, 1,    40, 60);
-
+        $gen_sender_init(nrand, seed);
+        n = 0;
+        $gen_sender_next(ok, f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8],
+                         f[9], f[10], f[11], f[12], f[13], f[14], f[15], f[16]);
+        while (ok) begin
+            $q_push(0, f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8],
+                    f[9], f[10], f[11], f[12], f[13], f[14], f[15], f[16]);
+            n++;
+            $gen_sender_next(ok, f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8],
+                             f[9], f[10], f[11], f[12], f[13], f[14], f[15], f[16]);
+        end
         $q_push(0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); // fim
         $display("Total: %0d transações\n", n);
     end
@@ -131,24 +92,16 @@ module tb_driver #(
     int   in_acc;      // palavras aceitas (visto pelo Driver)
     int   hs;          // handshakes REQ/ACK concluídos
     logic in_done, ack_done, aborted;
-    int unsigned rs;   // estado do gerador pseudoaleatório (xorshift32)
-
-    function automatic int unsigned rnd();
-        rs = rs ^ (rs << 13);
-        rs = rs ^ (rs >> 17);
-        rs = rs ^ (rs << 5);
-        return rs;
-    endfunction
+    localparam int RNG = 0;   // fluxo do VPI helper usado pelo Driver
 
     function automatic int rr(input int lo, input int hi);
-        if (hi <= lo) return lo;
-        return lo + int'(rnd() % (hi - lo + 1));
+        return $rnd_range(RNG, lo, hi);
     endfunction
 
     function automatic logic [DATA_W-1:0] pat(input int i);
         case (data_mode)
             0: pat = seed[DATA_W-1:0] + i[DATA_W-1:0];
-            1: pat = rnd();
+            1: pat = $rnd_u32(RNG);
             2: pat = '0;
             3: pat = '1;
             4: pat = (i % 2) ? 16'h5555 : 16'hAAAA;
@@ -168,7 +121,7 @@ module tb_driver #(
             for (k = 0; k < g; k++) begin
                 @(negedge clk);
                 in_valid = 1'b0;
-                if (noise) in_data = rnd();
+                if (noise) in_data = $rnd_u32(RNG);
             end
             // Com IN_VALID alto no reset, a palavra 0 já está nos pinos desde o reset
             if (!(i == 0 && valid_at_rst)) @(negedge clk);
@@ -284,7 +237,7 @@ module tb_driver #(
             $q_pop(0, id, n_words, data_mode, seed, gmin, gmax, rmin, rmax, fmin, fmax,
                    hold, rst_point, rst_arg, rst_len, spurious, valid_at_rst, noise);
             if (id >= 0) begin
-                rs       = (seed == 0) ? 32'h2545F491 : seed;
+                $rnd_seed(RNG, seed);   // mesma semente -> mesma transação
                 in_acc   = 0;
                 hs       = 0;
                 in_done  = 1'b0;
@@ -541,7 +494,7 @@ module tb_sender;
 
     // Proteção contra travamento
     initial begin
-        #20ms;
+        #500ms;
         $display("[FAIL] timeout global da simulação");
         $display("TESTBENCH FAILED");
         $finish;

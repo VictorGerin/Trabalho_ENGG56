@@ -162,7 +162,13 @@ Cada item da fila VPI 0 descreve uma **transação completa** (bloco de 16 palav
 | `rst_point`, `rst_arg`, `rst_len` | Reset no meio (captura, REQ alto, ACK alto, esperando ACK cair, após o fim) e duração |
 | `spurious_ack`, `valid_at_rst`, `noise` | ACK falso sem REQ, VALID alto no reset, ruído em `DATA_IN` fora do handshake |
 
-**Casos (35 transações):** nominal; entrada rápida/ACK lento e vice-versa; memória cheia; 4 aleatórios; ACK mínimo e muito lento; 17 e 20 palavras; VALID no reset; 5 padrões de dados; ruído; reset em 5 pontos da transação; reset curto (1 ns) e longo; transações consecutivas; ACK falso; ACK demorando a cair.
+**Generator em C (`SIM/sender/gen_sender.c`, via VPI):** o módulo `tb_generator` só chama `$gen_sender_init(nrand, seed)` e `$gen_sender_next(ok, campos...)` e coloca cada descritor na fila 0. O C fornece os 35 casos dirigidos e depois `nrand` casos aleatórios com restrições (ex.: reset com REQ alto exige atraso de ACK ≥ 3; ACK falso e VALID no reset não ocorrem juntos).
+
+**VPI Helper (`SIM/vpi_helper.c` + `SIM/vpi_rng.h`):** gerador pseudoaleatório xorshift32 com 8 fluxos independentes, usado pelo Driver: `$rnd_seed(fluxo, semente)`, `$rnd_u32(fluxo)`, `$rnd_range(fluxo, min, max)`. O Generator usa o mesmo gerador, então a mesma semente reproduz a mesma simulação.
+
+**Execução:** `make run_sender` (35 dirigidos + 200 aleatórios) ou `make run_sender PLUSARGS="+NRAND=1000 +SEED=42"`.
+
+**Casos dirigidos (35 transações):** nominal; entrada rápida/ACK lento e vice-versa; memória cheia; 4 aleatórios; ACK mínimo e muito lento; 17 e 20 palavras; VALID no reset; 5 padrões de dados; ruído; reset em 5 pontos da transação; reset curto (1 ns) e longo; transações consecutivas; ACK falso; ACK demorando a cair.
 
 **Verificações do Monitor:** dado estável do REQ↑ até o ACK↓ (*bundled-data*), ordem das 4 fases, REQ não sobe com ACK alto, no máximo 16 REQs, `IN_READY` baixo depois de 16 palavras e durante o reset.
 

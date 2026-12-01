@@ -38,8 +38,15 @@ SIM/sender/golden_sender.vpi: SIM/sender/golden_sender.c
 SIM/sender/tb_sender.vvp: RTL/interfaces.sv RTL/sender/fsm_entrada_moore.sv RTL/sender/fsm_saida_moore.sv RTL/sender/sender.sv SIM/sender/tb_sender.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
-run_sender: SIM/vpi_queue.vpi SIM/sender/golden_sender.vpi SIM/sender/tb_sender.vvp
-	$(VVP) -MSIM -mvpi_queue -MSIM/sender -mgolden_sender SIM/sender/tb_sender.vvp
+SIM/vpi_helper.vpi: SIM/vpi_helper.c SIM/vpi_rng.h
+	cd SIM && $(IVERILOG_VPI) vpi_helper.c
+
+SIM/sender/gen_sender.vpi: SIM/sender/gen_sender.c SIM/vpi_rng.h
+	cd SIM/sender && $(IVERILOG_VPI) gen_sender.c
+
+# Opções: make run_sender PLUSARGS="+NRAND=500 +SEED=42"
+run_sender: SIM/vpi_queue.vpi SIM/vpi_helper.vpi SIM/sender/golden_sender.vpi SIM/sender/gen_sender.vpi SIM/sender/tb_sender.vvp
+	$(VVP) -MSIM -mvpi_queue -mvpi_helper -MSIM/sender -mgolden_sender -mgen_sender SIM/sender/tb_sender.vvp $(PLUSARGS)
 
 # 4. Sistema Completo (Sender + Receiver)
 SIM/golden_top.vpi: SIM/golden_top.c
