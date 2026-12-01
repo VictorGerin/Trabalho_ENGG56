@@ -145,9 +145,9 @@ module tb_checker #(
         if (!rst_n) begin
             pass_count = 0;
             fail_count = 0;
-            $golden_model(0, 0, 0, exp_in_ready, exp_inc, exp_wr_en);
+            $golden_entrada(0, 0, 0, exp_in_ready, exp_inc, exp_wr_en);
         end else if (mon_valid) begin
-            $golden_model(1, mon_in_valid, mon_next_count, exp_in_ready, exp_inc, exp_wr_en);
+            $golden_entrada(1, mon_in_valid, mon_next_count, exp_in_ready, exp_inc, exp_wr_en);
             if (mon_in_ready === exp_in_ready[0] &&
                 mon_inc      === exp_inc[0] &&
                 mon_wr_en    === exp_wr_en[0]) begin

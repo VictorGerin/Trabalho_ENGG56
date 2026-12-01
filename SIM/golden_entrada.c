@@ -22,7 +22,7 @@ static void put_int_arg(vpiHandle arg_iter, int value) {
     vpi_put_value(arg, &val, NULL, vpiNoDelay);
 }
 
-static PLI_INT32 golden_model_calltf(PLI_BYTE8 *user_data) {
+static PLI_INT32 golden_entrada_calltf(PLI_BYTE8 *user_data) {
     (void)user_data;
     vpiHandle systf_h = vpi_handle(vpiSysTfCall, NULL);
     vpiHandle arg_iter = vpi_iterate(vpiArgument, systf_h);
@@ -67,8 +67,8 @@ static PLI_INT32 golden_model_calltf(PLI_BYTE8 *user_data) {
 static void register_golden_vpi(void) {
     s_vpi_systf_data tf_model = {
         .type      = vpiSysTask,
-        .tfname    = "$golden_model",
-        .calltf    = golden_model_calltf,
+        .tfname    = "$golden_entrada",
+        .calltf    = golden_entrada_calltf,
         .compiletf = NULL,
         .sizetf    = NULL,
         .user_data = NULL

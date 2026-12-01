@@ -8,14 +8,14 @@ FLAGS = -g2012
 all: run
 
 # 1. FSM Entrada
-SIM/golden_model.vpi: SIM/golden_model.c
-	cd SIM && $(IVERILOG_VPI) golden_model.c
+SIM/golden_entrada.vpi: SIM/golden_entrada.c
+	cd SIM && $(IVERILOG_VPI) golden_entrada.c
 
 SIM/tb_fsm_entrada_moore.vvp: RTL/fsm_entrada_moore.v SIM/tb_fsm_entrada_moore.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
-run_entrada: SIM/golden_model.vpi SIM/tb_fsm_entrada_moore.vvp
-	$(VVP) -MSIM -mgolden_model SIM/tb_fsm_entrada_moore.vvp
+run_entrada: SIM/golden_entrada.vpi SIM/tb_fsm_entrada_moore.vvp
+	$(VVP) -MSIM -mgolden_entrada SIM/tb_fsm_entrada_moore.vvp
 
 # 2. FSM Saida
 SIM/golden_saida.vpi: SIM/golden_saida.c
