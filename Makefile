@@ -1,28 +1,43 @@
-RTL_SRCS = RTL/fsm_entrada_moore.v
-TB_SRCS  = SIM/tb_fsm_entrada_moore.sv
-VPI_SRC  = SIM/golden_model.c
-VPI_BIN  = SIM/golden_model.vpi
-SIM_BIN  = SIM/sim.vvp
-VCD_FILE = SIM/tb_fsm_entrada_moore.vcd
+IVERILOG = iverilog
+IVERILOG_VPI = iverilog-vpi
+VVP = vvp
+FLAGS = -g2012
 
-.PHONY: all vpi sim run clean
+.PHONY: all run run_entrada run_saida run_sender clean
 
 all: run
 
-vpi: $(VPI_BIN)
+# 1. FSM Entrada
+SIM/golden_model.vpi: SIM/golden_model.c
+	cd SIM && $(IVERILOG_VPI) golden_model.c
 
-$(VPI_BIN): $(VPI_SRC)
-	iverilog-vpi --name=golden_model $(VPI_SRC)
-	mv golden_model.vpi $(VPI_BIN)
-	rm -f golden_model.o
+SIM/tb_fsm_entrada_moore.vvp: RTL/fsm_entrada_moore.v SIM/tb_fsm_entrada_moore.sv
+	$(IVERILOG) $(FLAGS) -o $@ $^
 
-$(SIM_BIN): $(RTL_SRCS) $(TB_SRCS)
-	iverilog -g2012 -o $(SIM_BIN) $(RTL_SRCS) $(TB_SRCS)
+run_entrada: SIM/golden_model.vpi SIM/tb_fsm_entrada_moore.vvp
+	$(VVP) -MSIM -mgolden_model SIM/tb_fsm_entrada_moore.vvp
 
-sim: $(SIM_BIN)
+# 2. FSM Saida
+SIM/golden_saida.vpi: SIM/golden_saida.c
+	cd SIM && $(IVERILOG_VPI) golden_saida.c
 
-run: $(VPI_BIN) $(SIM_BIN)
-	vvp -MSIM -mgolden_model $(SIM_BIN)
+SIM/tb_fsm_saida_moore.vvp: RTL/fsm_saida_moore.v SIM/tb_fsm_saida_moore.sv
+	$(IVERILOG) $(FLAGS) -o $@ $^
+
+run_saida: SIM/golden_saida.vpi SIM/tb_fsm_saida_moore.vvp
+	$(VVP) -MSIM -mgolden_saida SIM/tb_fsm_saida_moore.vvp
+
+# 3. Sender (Top)
+SIM/golden_sender.vpi: SIM/golden_sender.c
+	cd SIM && $(IVERILOG_VPI) golden_sender.c
+
+SIM/tb_sender.vvp: RTL/fsm_entrada_moore.v RTL/fsm_saida_moore.v RTL/sender.v SIM/tb_sender.sv
+	$(IVERILOG) $(FLAGS) -o $@ $^
+
+run_sender: SIM/golden_sender.vpi SIM/tb_sender.vvp
+	$(VVP) -MSIM -mgolden_sender SIM/tb_sender.vvp
+
+run: run_entrada run_saida run_sender
 
 clean:
-	rm -f $(VPI_BIN) $(SIM_BIN) $(VCD_FILE) golden_model.o
+	rm -f SIM/*.vpi SIM/*.o SIM/*.vvp SIM/*.vcd
