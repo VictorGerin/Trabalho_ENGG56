@@ -7,7 +7,7 @@ module fsm_rx_saida_moore #(
     input  logic              clk,
     input  logic              rst_n,
     input  logic              rx_done,
-    input  logic              out_ready,
+    input  rx_out_s2m_t       out_s2m,
     input  logic [ADDR_W:0]   count,
     input  logic [DATA_W-1:0] bram_rd_data,
     output logic              out_valid,
@@ -23,7 +23,7 @@ module fsm_rx_saida_moore #(
 
     state_t state, next_state;
 
-    assign dec = (state == TX_VALID) && out_ready && (count > 0);
+    assign dec = (state == TX_VALID) && out_s2m.out_ready && (count > 0);
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin

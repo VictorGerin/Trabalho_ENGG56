@@ -6,10 +6,10 @@ module fsm_rx_entrada_moore #(
 )(
     input  logic              clk,
     input  logic              rst_n,
-    input  logic              in_req_sync,
+    input  req_ack_m2s_t      in_m2s_sync,
+    output req_ack_s2m_t      in_s2m,
     input  logic [ADDR_W:0]   count,
     input  logic              out_done,
-    output logic              in_ack,
     output logic              wr_en,
     output logic              rx_done
 );
@@ -33,14 +33,14 @@ module fsm_rx_entrada_moore #(
         next_state = state;
         case (state)
             RX_WAIT_REQ: begin
-                if (in_req_sync && (count < DEPTH))
+                if (in_m2s_sync.req && (count < DEPTH))
                     next_state = RX_WRITE;
             end
             RX_WRITE: begin
                 next_state = RX_ACK;
             end
             RX_ACK: begin
-                if (!in_req_sync) begin
+                if (!in_m2s_sync.req) begin
                     if (count == DEPTH)
                         next_state = RX_DONE_ST;
                     else
@@ -56,8 +56,8 @@ module fsm_rx_entrada_moore #(
     end
 
     always_comb begin
-        in_ack  = (state == RX_ACK);
-        wr_en   = (state == RX_WRITE);
-        rx_done = (state == RX_DONE_ST);
+        in_s2m.ack = (state == RX_ACK);
+        wr_en      = (state == RX_WRITE);
+        rx_done    = (state == RX_DONE_ST);
     end
 endmodule

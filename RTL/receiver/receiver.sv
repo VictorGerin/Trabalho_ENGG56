@@ -27,16 +27,18 @@ module receiver #(
     logic dec;
 
     // Sincronizador de 2 estágios para in_m2s.req
-    logic in_req_ff1;
-    logic in_req_sync;
+    logic         in_req_ff1;
+    req_ack_m2s_t in_m2s_sync;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            in_req_ff1  <= 1'b0;
-            in_req_sync <= 1'b0;
+            in_req_ff1       <= 1'b0;
+            in_m2s_sync.req  <= 1'b0;
+            in_m2s_sync.data <= '0;
         end else begin
-            in_req_ff1  <= in_m2s.req;
-            in_req_sync <= in_req_ff1;
+            in_req_ff1       <= in_m2s.req;
+            in_m2s_sync.req  <= in_req_ff1;
+            in_m2s_sync.data <= in_m2s.data;
         end
     end
 
@@ -53,10 +55,10 @@ module receiver #(
     ) u_fsm_rx_in (
         .clk         (clk),
         .rst_n       (rst_n),
-        .in_req_sync (in_req_sync),
+        .in_m2s_sync (in_m2s_sync),
+        .in_s2m      (in_s2m),
         .count       (count),
         .out_done    (out_m2s.out_done),
-        .in_ack      (in_s2m.ack),
         .wr_en       (wr_en),
         .rx_done     (out_m2s.rx_done)
     );
@@ -68,7 +70,7 @@ module receiver #(
         .clk          (clk),
         .rst_n        (rst_n),
         .rx_done      (out_m2s.rx_done),
-        .out_ready    (out_s2m.out_ready),
+        .out_s2m      (out_s2m),
         .count        (count),
         .bram_rd_data (bram_rd_data),
         .out_valid    (out_m2s.out_valid),
