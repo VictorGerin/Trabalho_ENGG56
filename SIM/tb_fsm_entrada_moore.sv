@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 
 // -----------------------------------------------------------------------------
-// 1. SENDER (Generator): gera transações de estímulo para o Driver
+// 1. GENERATOR: gera transações de estímulo para o Driver
 // -----------------------------------------------------------------------------
-module tb_sender #(
+module tb_generator #(
     parameter int ADDR_W = 4
 )(
     input  logic              clk,
@@ -54,7 +54,7 @@ module tb_sender #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 2. DRIVER: converte transações do Sender em sinais de entrada do DUT
+// 2. DRIVER: converte transações do Generator em sinais de entrada do DUT
 // -----------------------------------------------------------------------------
 module tb_driver #(
     parameter int ADDR_W = 4
@@ -157,7 +157,7 @@ module tb_fsm_entrada_moore;
     logic              tx_valid;
     logic [ADDR_W:0]   tx_next_count;
     logic              tx_in_valid;
-    logic              sender_done;
+    logic              gen_done;
 
     logic              in_valid;
     logic [ADDR_W:0]   next_count;
@@ -175,7 +175,7 @@ module tb_fsm_entrada_moore;
     initial clk = 1'b0;
     always #5 clk = ~clk;
 
-    tb_sender #(.ADDR_W(ADDR_W)) u_sender (.done(sender_done), .*);
+    tb_generator #(.ADDR_W(ADDR_W)) u_generator (.done(gen_done), .*);
     tb_driver #(.ADDR_W(ADDR_W)) u_driver (.*);
 
     fsm_entrada_moore #(.ADDR_W(ADDR_W)) dut (
@@ -199,7 +199,7 @@ module tb_fsm_entrada_moore;
         repeat (2) @(posedge clk);
         rst_n = 1'b1;
 
-        wait (sender_done);
+        wait (gen_done);
         repeat (3) @(posedge clk);
 
         $golden_summary();
