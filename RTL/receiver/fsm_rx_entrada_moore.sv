@@ -1,33 +1,35 @@
 `timescale 1ns / 1ps
 
 module fsm_rx_entrada_moore #(
-    parameter DEPTH  = 16,
-    parameter ADDR_W = 4
+    parameter int DEPTH  = 16,
+    parameter int ADDR_W = 4
 )(
-    input  wire              clk,
-    input  wire              rst_n,
-    input  wire              in_req_sync,
-    input  wire [ADDR_W:0]   count,
-    input  wire              out_done,
-    output reg               in_ack,
-    output reg               wr_en,
-    output reg               rx_done
+    input  logic              clk,
+    input  logic              rst_n,
+    input  logic              in_req_sync,
+    input  logic [ADDR_W:0]   count,
+    input  logic              out_done,
+    output logic              in_ack,
+    output logic              wr_en,
+    output logic              rx_done
 );
-    localparam [1:0] RX_WAIT_REQ = 2'd0,
-                     RX_WRITE    = 2'd1,
-                     RX_ACK      = 2'd2,
-                     RX_DONE_ST  = 2'd3;
+    typedef enum logic [1:0] {
+        RX_WAIT_REQ = 2'd0,
+        RX_WRITE    = 2'd1,
+        RX_ACK      = 2'd2,
+        RX_DONE_ST  = 2'd3
+    } state_t;
 
-    reg [1:0] state, next_state;
+    state_t state, next_state;
 
-    always @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n)
             state <= RX_WAIT_REQ;
         else
             state <= next_state;
     end
 
-    always @(*) begin
+    always_comb begin
         next_state = state;
         case (state)
             RX_WAIT_REQ: begin
@@ -53,7 +55,7 @@ module fsm_rx_entrada_moore #(
         endcase
     end
 
-    always @(*) begin
+    always_comb begin
         in_ack  = (state == RX_ACK);
         wr_en   = (state == RX_WRITE);
         rx_done = (state == RX_DONE_ST);

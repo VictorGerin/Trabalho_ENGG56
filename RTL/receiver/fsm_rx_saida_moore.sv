@@ -1,32 +1,34 @@
 `timescale 1ns / 1ps
 
 module fsm_rx_saida_moore #(
-    parameter DATA_W = 16,
-    parameter ADDR_W = 4
+    parameter int DATA_W = 16,
+    parameter int ADDR_W = 4
 )(
-    input  wire              clk,
-    input  wire              rst_n,
-    input  wire              rx_done,
-    input  wire              out_ready,
-    input  wire [ADDR_W:0]   count,
-    input  wire [DATA_W-1:0] bram_rd_data,
-    output reg               out_valid,
-    output reg               out_done,
-    output wire              dec,
-    output reg  [DATA_W-1:0] data_out
+    input  logic              clk,
+    input  logic              rst_n,
+    input  logic              rx_done,
+    input  logic              out_ready,
+    input  logic [ADDR_W:0]   count,
+    input  logic [DATA_W-1:0] bram_rd_data,
+    output logic              out_valid,
+    output logic              out_done,
+    output logic              dec,
+    output logic [DATA_W-1:0] data_out
 );
-    localparam [1:0] TX_IDLE  = 2'd0,
-                     TX_VALID = 2'd1,
-                     TX_DONE  = 2'd2;
+    typedef enum logic [1:0] {
+        TX_IDLE  = 2'd0,
+        TX_VALID = 2'd1,
+        TX_DONE  = 2'd2
+    } state_t;
 
-    reg [1:0] state, next_state;
+    state_t state, next_state;
 
     assign dec = (state == TX_VALID) && out_ready && (count > 0);
 
-    always @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state    <= TX_IDLE;
-            data_out <= {DATA_W{1'b0}};
+            data_out <= '0;
         end else begin
             state <= next_state;
             if ((state == TX_IDLE && rx_done && (count > 0)) ||
@@ -36,7 +38,7 @@ module fsm_rx_saida_moore #(
         end
     end
 
-    always @(*) begin
+    always_comb begin
         next_state = state;
         case (state)
             TX_IDLE: begin
@@ -54,7 +56,7 @@ module fsm_rx_saida_moore #(
         endcase
     end
 
-    always @(*) begin
+    always_comb begin
         out_valid = (state == TX_VALID);
         out_done  = (state == TX_DONE);
     end
