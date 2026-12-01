@@ -77,11 +77,13 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 **Tabela de Saídas (Moore)**
 
-| Estado | `req_ack_out_m2s.req` | `req_ack_out_m2s.data` |
-|---|---|---|
-| `RD_IDLE` | `0` | `out_data_reg` |
-| `RD_REQ` | `1` | `out_data_reg` |
-| `RD_WAIT_ACK_LOW` | `0` | `out_data_reg` |
+| Estado | `req_ack_out_m2s.req` |
+|---|---|
+| `RD_IDLE` | `0` |
+| `RD_REQ` | `1` |
+| `RD_WAIT_ACK_LOW` | `0` |
+
+*(Sinais de controle: `load_data` / `rd_en` carrega `out_data_reg <= bram_rd_data` na transição para `RD_REQ`; `dec` avança `rd_ptr` quando `req_ack_out_s2m_sync.ack && count > 0` em `RD_REQ`.)*
 
 ---
 
