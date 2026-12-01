@@ -121,7 +121,7 @@ module tb_monitor #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 4. CHECKER (Scoreboard): delega verificação ao padrão ouro em C via VPI
+// 4. CHECKER (Scoreboard): obtém sinais do padrão ouro via VPI e compara com DUT
 // -----------------------------------------------------------------------------
 module tb_checker #(
     parameter int ADDR_W = 4
@@ -133,13 +133,32 @@ module tb_checker #(
     input  logic [ADDR_W:0]   mon_next_count,
     input  logic              mon_in_ready,
     input  logic              mon_inc,
-    input  logic              mon_wr_en
+    input  logic              mon_wr_en,
+    output int                pass_count,
+    output int                fail_count
 );
+    int exp_in_ready;
+    int exp_inc;
+    int exp_wr_en;
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            $golden_check(0, 0, 0, 0, 0, 0);
+            pass_count = 0;
+            fail_count = 0;
+            $golden_model(0, 0, 0, exp_in_ready, exp_inc, exp_wr_en);
         end else if (mon_valid) begin
-            $golden_check(1, mon_in_valid, mon_next_count, mon_in_ready, mon_inc, mon_wr_en);
+            $golden_model(1, mon_in_valid, mon_next_count, exp_in_ready, exp_inc, exp_wr_en);
+            if (mon_in_ready === exp_in_ready[0] &&
+                mon_inc      === exp_inc[0] &&
+                mon_wr_en    === exp_wr_en[0]) begin
+                pass_count++;
+            end else begin
+                fail_count++;
+                $display("[FAIL] t=%0t in_valid=%0b next_count=%0d | DUT(ready=%0b inc=%0b wr_en=%0b) EXP(ready=%0b inc=%0b wr_en=%0b)",
+                         $time, mon_in_valid, mon_next_count,
+                         mon_in_ready, mon_inc, mon_wr_en,
+                         exp_in_ready[0], exp_inc[0], exp_wr_en[0]);
+            end
         end
     end
 endmodule
@@ -171,6 +190,8 @@ module tb_fsm_entrada_moore;
     logic              mon_in_ready;
     logic              mon_inc;
     logic              mon_wr_en;
+    int                pass_count;
+    int                fail_count;
 
     initial clk = 1'b0;
     always #5 clk = ~clk;
@@ -202,7 +223,12 @@ module tb_fsm_entrada_moore;
         wait (gen_done);
         repeat (3) @(posedge clk);
 
-        $golden_summary();
+        $display("Resumo: PASS=%0d, FAIL=%0d", pass_count, fail_count);
+        if (fail_count == 0) begin
+            $display("TESTBENCH PASSED");
+        end else begin
+            $display("TESTBENCH FAILED");
+        end
         $finish;
     end
 endmodule
