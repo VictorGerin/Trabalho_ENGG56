@@ -1,0 +1,91 @@
+#include <vpi_user.h>
+#include <stddef.h>
+
+#define DEPTH 16
+
+static int queue[DEPTH];
+static int q_head  = 0;
+static int q_tail  = 0;
+static int q_count = 0;
+
+static int get_int_arg(vpiHandle arg_iter) {
+    vpiHandle arg = vpi_scan(arg_iter);
+    s_vpi_value val;
+    val.format = vpiIntVal;
+    vpi_get_value(arg, &val);
+    return val.value.integer;
+}
+
+static void put_int_arg(vpiHandle arg_iter, int value) {
+    vpiHandle arg = vpi_scan(arg_iter);
+    s_vpi_value val;
+    val.format = vpiIntVal;
+    val.value.integer = value;
+    vpi_put_value(arg, &val, NULL, vpiNoDelay);
+}
+
+// Modelo comportamental puro (FIFO) para o receiver:
+// - in_fire (in_req_edge / in_ack): enfileira in_data.
+// - out_fire (out_valid && out_ready): desenfileira e retorna exp_data e exp_ok.
+static PLI_INT32 golden_receiver_calltf(PLI_BYTE8 *user_data) {
+    (void)user_data;
+    vpiHandle systf_h = vpi_handle(vpiSysTfCall, NULL);
+    vpiHandle arg_iter = vpi_iterate(vpiArgument, systf_h);
+
+    int rst_n    = get_int_arg(arg_iter);
+    int in_fire  = get_int_arg(arg_iter);
+    int in_data  = get_int_arg(arg_iter);
+    int out_fire = get_int_arg(arg_iter);
+
+    int exp_data = 0;
+    int exp_ok   = 1;
+
+    if (!rst_n) {
+        q_head  = 0;
+        q_tail  = 0;
+        q_count = 0;
+    } else {
+        if (in_fire) {
+            if (q_count < DEPTH) {
+                queue[q_tail] = in_data;
+                q_tail = (q_tail + 1) % DEPTH;
+                q_count++;
+            } else {
+                exp_ok = 0;
+            }
+        }
+
+        if (out_fire) {
+            if (q_count > 0) {
+                exp_data = queue[q_head];
+                q_head = (q_head + 1) % DEPTH;
+                q_count--;
+            } else {
+                exp_ok = 0;
+            }
+        }
+    }
+
+    put_int_arg(arg_iter, exp_data);
+    put_int_arg(arg_iter, exp_ok);
+    vpi_free_object(arg_iter);
+
+    return 0;
+}
+
+static void register_golden_vpi(void) {
+    s_vpi_systf_data tf_model = {
+        .type      = vpiSysTask,
+        .tfname    = "$golden_receiver",
+        .calltf    = golden_receiver_calltf,
+        .compiletf = NULL,
+        .sizetf    = NULL,
+        .user_data = NULL
+    };
+    vpi_register_systf(&tf_model);
+}
+
+void (*vlog_startup_routines[])(void) = {
+    register_golden_vpi,
+    0
+};

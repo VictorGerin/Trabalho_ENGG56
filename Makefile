@@ -3,7 +3,7 @@ IVERILOG_VPI = iverilog-vpi
 VVP = vvp
 FLAGS = -g2012
 
-.PHONY: all run run_entrada run_saida run_sender run_top clean
+.PHONY: all run run_entrada run_saida run_sender run_rx_entrada run_rx_saida run_receiver run_top clean
 
 all: run
 
@@ -47,7 +47,37 @@ SIM/tb_top.vvp: RTL/interfaces.sv RTL/sender/fsm_entrada_moore.sv RTL/sender/fsm
 run_top: SIM/golden_top.vpi SIM/tb_top.vvp
 	$(VVP) -MSIM -mgolden_top SIM/tb_top.vvp
 
-run: run_entrada run_saida run_sender run_top
+# 5. FSM RX Entrada (Receiver)
+SIM/receiver/golden_rx_entrada.vpi: SIM/receiver/golden_rx_entrada.c
+	cd SIM/receiver && $(IVERILOG_VPI) golden_rx_entrada.c
+
+SIM/receiver/tb_fsm_rx_entrada_moore.vvp: RTL/interfaces.sv RTL/receiver/fsm_rx_entrada_moore.sv SIM/receiver/tb_fsm_rx_entrada_moore.sv
+	$(IVERILOG) $(FLAGS) -o $@ $^
+
+run_rx_entrada: SIM/receiver/golden_rx_entrada.vpi SIM/receiver/tb_fsm_rx_entrada_moore.vvp
+	$(VVP) -MSIM/receiver -mgolden_rx_entrada SIM/receiver/tb_fsm_rx_entrada_moore.vvp
+
+# 6. FSM RX Saida (Receiver)
+SIM/receiver/golden_rx_saida.vpi: SIM/receiver/golden_rx_saida.c
+	cd SIM/receiver && $(IVERILOG_VPI) golden_rx_saida.c
+
+SIM/receiver/tb_fsm_rx_saida_moore.vvp: RTL/interfaces.sv RTL/receiver/fsm_rx_saida_moore.sv SIM/receiver/tb_fsm_rx_saida_moore.sv
+	$(IVERILOG) $(FLAGS) -o $@ $^
+
+run_rx_saida: SIM/receiver/golden_rx_saida.vpi SIM/receiver/tb_fsm_rx_saida_moore.vvp
+	$(VVP) -MSIM/receiver -mgolden_rx_saida SIM/receiver/tb_fsm_rx_saida_moore.vvp
+
+# 7. Receiver (Top)
+SIM/receiver/golden_receiver.vpi: SIM/receiver/golden_receiver.c
+	cd SIM/receiver && $(IVERILOG_VPI) golden_receiver.c
+
+SIM/receiver/tb_receiver.vvp: RTL/interfaces.sv RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.sv SIM/receiver/tb_receiver.sv
+	$(IVERILOG) $(FLAGS) -o $@ $^
+
+run_receiver: SIM/receiver/golden_receiver.vpi SIM/receiver/tb_receiver.vvp
+	$(VVP) -MSIM/receiver -mgolden_receiver SIM/receiver/tb_receiver.vvp
+
+run: run_entrada run_saida run_sender run_rx_entrada run_rx_saida run_receiver run_top
 
 clean:
 	rm -f SIM/*.vpi SIM/*.o SIM/*.vvp SIM/*.vcd SIM/*/*.vpi SIM/*/*.o SIM/*/*.vvp SIM/*/*.vcd
