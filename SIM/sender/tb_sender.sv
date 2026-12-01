@@ -37,6 +37,27 @@ localparam int RST_ACK_HI = 3;
 localparam int RST_ACK_LO = 4;
 localparam int RST_DONE   = 5;
 
+// Descritor de transação (mesma ordem dos campos na fila VPI 0)
+typedef struct packed {
+    int id;
+    int n_words;
+    int data_mode;
+    int seed;
+    int gmin;
+    int gmax;
+    int rmin;
+    int rmax;
+    int fmin;
+    int fmax;
+    int hold;
+    int rst_point;
+    int rst_arg;
+    int rst_len;
+    int spurious;
+    int valid_at_rst;
+    int noise;
+} txn_t;
+
 // -----------------------------------------------------------------------------
 // 1. GENERATOR: descreve os casos de teste e enfileira os descritores (fila 0)
 // -----------------------------------------------------------------------------
@@ -124,8 +145,8 @@ module tb_driver #(
     output logic              done
 );
     // Descritor atual
-    int id, n_words, data_mode, seed, gmin, gmax, rmin, rmax, fmin, fmax;
-    int hold, rst_point, rst_arg, rst_len, spurious, valid_at_rst, noise;
+    txn_t t;
+    int   f [0:16];   // campos lidos da fila (o VPI não escreve direto em campos de struct)
 
     // Estado da transação
     int   in_acc;      // palavras aceitas (visto pelo Driver)
@@ -146,8 +167,8 @@ module tb_driver #(
     endfunction
 
     function automatic logic [DATA_W-1:0] pat(input int i);
-        case (data_mode)
-            0: pat = seed[DATA_W-1:0] + i[DATA_W-1:0];
+        case (t.data_mode)
+            0: pat = t.seed[DATA_W-1:0] + i[DATA_W-1:0];
             1: pat = rnd();
             2: pat = '0;
             3: pat = '1;
@@ -162,16 +183,16 @@ module tb_driver #(
     task thread_in;
         int i, k, g, lim, waited;
         logic acc;
-        if (spurious > 0) repeat (spurious + 6) @(negedge clk);
-        for (i = 0; i < n_words; i++) begin
-            g = (i == 0 && valid_at_rst) ? 0 : rr(gmin, gmax);
+        if (t.spurious > 0) repeat (t.spurious + 6) @(negedge clk);
+        for (i = 0; i < t.n_words; i++) begin
+            g = (i == 0 && t.valid_at_rst) ? 0 : rr(t.gmin, t.gmax);
             for (k = 0; k < g; k++) begin
                 @(negedge clk);
                 in_valid = 1'b0;
-                if (noise) in_data = rnd();
+                if (t.noise) in_data = rnd();
             end
             // Com IN_VALID alto no reset, a palavra 0 já está nos pinos desde o reset
-            if (!(i == 0 && valid_at_rst)) @(negedge clk);
+            if (!(i == 0 && t.valid_at_rst)) @(negedge clk);
             in_valid = 1'b1;
             in_data  = pat(i);
             // VALID fica alto até o handshake (palavras >= 16 devem ficar bloqueadas)
@@ -190,7 +211,7 @@ module tb_driver #(
                 in_acc++;
             end else if (i < BLOCK) begin
                 drv_fail++;
-                $display("[FAIL] txn %0d: palavra %0d não foi aceita (timeout) t=%0t", id, i, $time);
+                $display("[FAIL] txn %0d: palavra %0d não foi aceita (timeout) t=%0t", t.id, i, $time);
             end
         end
         @(negedge clk);
@@ -201,21 +222,21 @@ module tb_driver #(
     // ---- Thread do lado REQ/ACK: emula o Receiver ----
     task thread_ack;
         int d;
-        if (spurious > 0) begin
+        if (t.spurious > 0) begin
             @(negedge clk);
             out_ack = 1'b1;              // ACK falso, sem REQ
-            repeat (spurious) @(negedge clk);
+            repeat (t.spurious) @(negedge clk);
             out_ack = 1'b0;
         end
         while (hs < BLOCK) begin
             @(negedge clk);
             while (!out_req) @(negedge clk);
-            while (in_acc < hold && in_acc < BLOCK) @(negedge clk);
-            d = rr(rmin, rmax);
+            while (in_acc < t.hold && in_acc < BLOCK) @(negedge clk);
+            d = rr(t.rmin, t.rmax);
             repeat (d) @(negedge clk);
             out_ack = 1'b1;
             while (out_req) @(negedge clk);
-            d = rr(fmin, fmax);
+            d = rr(t.fmin, t.fmax);
             repeat (d) @(negedge clk);
             out_ack = 1'b0;
             hs++;
@@ -227,14 +248,14 @@ module tb_driver #(
     task thread_rst;
         logic trig;
         trig = 1'b0;
-        if (rst_point != RST_NONE && rst_point != RST_DONE) begin
+        if (t.rst_point != RST_NONE && t.rst_point != RST_DONE) begin
             while (!trig && !(in_done && ack_done)) begin
                 @(negedge clk);
-                case (rst_point)
-                    RST_IN_K:   trig = (in_acc >= rst_arg);
-                    RST_REQ_HI: trig = (hs == rst_arg) && out_req && !out_ack;
-                    RST_ACK_HI: trig = (hs == rst_arg) && out_req && out_ack;
-                    RST_ACK_LO: trig = (hs == rst_arg) && !out_req && out_ack;
+                case (t.rst_point)
+                    RST_IN_K:   trig = (in_acc >= t.rst_arg);
+                    RST_REQ_HI: trig = (hs == t.rst_arg) && out_req && !out_ack;
+                    RST_ACK_HI: trig = (hs == t.rst_arg) && out_req && out_ack;
+                    RST_ACK_LO: trig = (hs == t.rst_arg) && !out_req && out_ack;
                     default:    trig = 1'b0;
                 endcase
             end
@@ -243,11 +264,11 @@ module tb_driver #(
                 disable thread_in;
                 disable thread_ack;
                 #1 rst_n = 1'b0;             // assertion assíncrona (meio do ciclo)
-                if (rst_len == 0) #1 rst_n = 1'b1;
-                $display("  txn %2d: reset aplicado (ponto %0d, k=%0d) t=%0t", id, rst_point, rst_arg, $time);
+                if (t.rst_len == 0) #1 rst_n = 1'b1;
+                $display("  txn %2d: reset aplicado (ponto %0d, k=%0d) t=%0t", t.id, t.rst_point, t.rst_arg, $time);
             end else begin
                 drv_fail++;
-                $display("[FAIL] txn %0d: ponto de reset %0d (k=%0d) nunca ocorreu", id, rst_point, rst_arg);
+                $display("[FAIL] txn %0d: ponto de reset %0d (k=%0d) nunca ocorreu", t.id, t.rst_point, t.rst_arg);
             end
         end
     endtask
@@ -256,14 +277,14 @@ module tb_driver #(
     task apply_reset;
         @(negedge clk);
         out_ack  = 1'b0;
-        in_valid = valid_at_rst ? 1'b1 : 1'b0;
-        in_data  = valid_at_rst ? pat(0) : '0;
+        in_valid = t.valid_at_rst ? 1'b1 : 1'b0;
+        in_data  = t.valid_at_rst ? pat(0) : '0;
         #1 rst_n = 1'b0;
-        if (rst_len == 0) begin
+        if (t.rst_len == 0) begin
             #1 rst_n = 1'b1;                 // pulso curto: só a parte assíncrona atua
             @(negedge clk);
         end else begin
-            repeat (rst_len) @(negedge clk);
+            repeat (t.rst_len) @(negedge clk);
             rst_n = 1'b1;
         end
     endtask
@@ -278,13 +299,15 @@ module tb_driver #(
         done     = 1'b0;
         repeat (2) @(negedge clk);
 
-        id = 0;
-        while (id >= 0) begin
+        t.id = 0;
+        while (t.id >= 0) begin
             while ($q_empty(0)) @(negedge clk);
-            $q_pop(0, id, n_words, data_mode, seed, gmin, gmax, rmin, rmax, fmin, fmax,
-                   hold, rst_point, rst_arg, rst_len, spurious, valid_at_rst, noise);
-            if (id >= 0) begin
-                rs       = (seed == 0) ? 32'h2545F491 : seed;
+            $q_pop(0, f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8],
+                   f[9], f[10], f[11], f[12], f[13], f[14], f[15], f[16]);
+            t = {f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8],
+                 f[9], f[10], f[11], f[12], f[13], f[14], f[15], f[16]};
+            if (t.id >= 0) begin
+                rs       = (t.seed == 0) ? 32'h2545F491 : t.seed;
                 in_acc   = 0;
                 hs       = 0;
                 in_done  = 1'b0;
@@ -301,9 +324,9 @@ module tb_driver #(
 
                 if (!aborted) repeat (40) @(negedge clk);  // janela para detectar um 17º REQ
                 // Fim da transação para o Checker: (id, abortada, entradas esperadas, saídas esperadas)
-                $q_push(3, id, aborted, (n_words < BLOCK) ? n_words : BLOCK, BLOCK);
+                $q_push(3, t.id, aborted, (t.n_words < BLOCK) ? t.n_words : BLOCK, BLOCK);
                 repeat (2) @(negedge clk);
-                if (!aborted && rst_point == RST_DONE) begin
+                if (!aborted && t.rst_point == RST_DONE) begin
                     // Reset após o bloco completo: READY deve voltar a 1 depois dele
                     #1 rst_n = 1'b0;
                     repeat (3) @(negedge clk);
@@ -311,7 +334,7 @@ module tb_driver #(
                     repeat (3) @(negedge clk);
                     if (in_ready !== 1'b1) begin
                         drv_fail++;
-                        $display("[FAIL] txn %0d: IN_READY não voltou a 1 após o reset", id);
+                        $display("[FAIL] txn %0d: IN_READY não voltou a 1 após o reset", t.id);
                     end
                 end
             end
