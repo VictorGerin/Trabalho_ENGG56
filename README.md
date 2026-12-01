@@ -37,7 +37,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 ## 4. Testbenches e Modelos Ouro VPI (`SIM/`)
 
-Todos os testbenches seguem a metodologia **IP Brasil** (`Generator -> Driver -> DUV -> Monitor -> Checker`) com modelos ouro comportamentais em C via VPI:
+Todos os testbenches seguem a metodologia **CI-Brasil** (`Generator -> Driver -> DUV -> Monitor -> Checker`) com modelos ouro comportamentais em C via VPI:
 
 - **Sistema Completo (`SIM/tb_top.sv` + `SIM/golden_top.c`)**: valida a transferência ponta a ponta em 8 cenários (clocks iguais em fase/defasados, `A > B`, `B > A`, `A >> B`, `B >> A`, `valid` lento e rajada + desaceleração) e gera waveform em `SIM/tb_top.vcd`.
 - **Sender (`SIM/sender/`)**: `tb_sender.sv` (`golden_sender.c`), `tb_fsm_entrada_moore.sv` (`golden_entrada.c`), `tb_fsm_saida_moore.sv` (`golden_saida.c`).
