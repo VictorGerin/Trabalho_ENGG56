@@ -5,18 +5,43 @@ module top #(
     parameter int DEPTH  = 16,
     parameter int ADDR_W = 4
 )(
-    input  logic             clk_a,
-    input  logic             clk_b,
-    input  logic             rst_n,
+    input  logic              CLK_A,
+    input  logic              CLK_B,
+    input  logic              RST_N,      // reset global ativo baixo
 
-    // Barramento de entrada do Sender (VALID / READY - domínio clk_a)
-    input  valid_ready_m2s_t valid_ready_in_m2s,
-    output valid_ready_s2m_t valid_ready_in_s2m,
+    // Entrada do Sender (VALID / READY - domínio CLK_A)
+    input  logic [DATA_W-1:0] DATA_IN,
+    input  logic              IN_VALID,
+    output logic              IN_READY,
 
-    // Barramento de saída do Receiver (domínio clk_b)
-    output rx_out_m2s_t      rx_out_m2s,
-    input  rx_out_s2m_t      rx_out_s2m
+    // Saída do Receiver (VALID / READY - domínio CLK_B)
+    output logic              RX_DONE,
+    output logic [DATA_W-1:0] DATA_OUT,
+    output logic              OUT_VALID,
+    input  logic              OUT_READY,
+    output logic              OUT_DONE
 );
+    // Portas planas (nomes da especificação) -> barramentos internos (structs)
+    logic             clk_a, clk_b, rst_n;
+    valid_ready_m2s_t valid_ready_in_m2s;
+    valid_ready_s2m_t valid_ready_in_s2m;
+    rx_out_m2s_t      rx_out_m2s;
+    rx_out_s2m_t      rx_out_s2m;
+
+    assign clk_a = CLK_A;
+    assign clk_b = CLK_B;
+    assign rst_n = RST_N;
+
+    assign valid_ready_in_m2s.valid = IN_VALID;
+    assign valid_ready_in_m2s.data  = DATA_IN;
+    assign IN_READY                 = valid_ready_in_s2m.ready;
+
+    assign RX_DONE              = rx_out_m2s.rx_done;
+    assign DATA_OUT             = rx_out_m2s.data_out;
+    assign OUT_VALID            = rx_out_m2s.out_valid;
+    assign OUT_DONE             = rx_out_m2s.out_done;
+    assign rx_out_s2m.out_ready = OUT_READY;
+
     // Reset bridge: assertion assíncrona, deassertion síncrona por domínio
     logic rst_n_sender_ff1, rst_n_sender;
     logic rst_n_receiver_ff1, rst_n_receiver;

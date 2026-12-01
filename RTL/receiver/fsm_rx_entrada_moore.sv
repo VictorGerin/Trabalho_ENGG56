@@ -48,8 +48,8 @@ module fsm_rx_entrada_moore #(
                 end
             end
             RX_DONE_ST: begin
-                if (out_done)
-                    next_state = RX_WAIT_REQ;
+                // RX_DONE permanece ativo até o reset (especificação 3.4)
+                next_state = RX_DONE_ST;
             end
             default: next_state = RX_WAIT_REQ;
         endcase

@@ -26,8 +26,8 @@ module tb_generator #(
         while (!$q_empty(0) || !drv_idle) @(posedge clk);
         repeat (25) @(posedge clk);
 
-        // Cenário 3: enche a FIFO com 16 palavras (0xA000..0xA00F) sem ACK
-        $q_push(0, 16'hA000, 16, 0, 0);
+        // Cenário 3: completa o bloco com 12 palavras (0xA000..0xA00B) sem ACK -> total 16, ready cai
+        $q_push(0, 16'hA000, 12, 0, 0);
         while (!$q_empty(0) || !drv_idle) @(posedge clk);
 
         // Cenário 4: drena todas as 16 palavras (count=0, ack_en=1)

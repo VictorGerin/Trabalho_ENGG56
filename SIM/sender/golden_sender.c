@@ -7,6 +7,7 @@ static int queue[DEPTH];
 static int q_head  = 0;
 static int q_tail  = 0;
 static int q_count = 0;
+static int in_total = 0; /* palavras aceitas no bloco (máx. 16 por reset) */
 
 static int out_req_reg  = 0;
 static int wait_ack_low = 0;
@@ -51,13 +52,14 @@ static PLI_INT32 golden_sender_calltf(PLI_BYTE8 *user_data) {
         q_head       = 0;
         q_tail       = 0;
         q_count      = 0;
+        in_total     = 0;
         out_req_reg  = 0;
         wait_ack_low = 0;
         out_data_reg = 0;
         ack_ff1      = 0;
         ack_sync     = 0;
     } else {
-        exp_in_ready = (q_count < DEPTH) ? 1 : 0;
+        exp_in_ready = (in_total < DEPTH) ? 1 : 0;
         exp_out_req  = out_req_reg;
         exp_out_data = out_data_reg;
 
@@ -87,6 +89,7 @@ static PLI_INT32 golden_sender_calltf(PLI_BYTE8 *user_data) {
             queue[q_tail] = in_data;
             q_tail = (q_tail + 1) % DEPTH;
             q_count++;
+            in_total++;
         }
 
         ack_sync = ack_ff1;

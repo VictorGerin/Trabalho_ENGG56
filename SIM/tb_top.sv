@@ -92,27 +92,27 @@ module tb_driver #(
     // Domínio clk_a: consome descritor de cenário da fila VPI e executa protocolo VALID/READY
     int g, w, cur_gap;
     int pop_base, pop_cnt, pop_gap1, pop_gap2, pop_split;
-    always begin
+    always begin : drv_a_blk
         valid_ready_in_m2s = '0;
         drv_idle           = 1'b0;
         wait (tx_rst_n === 1'b1);
         drv_idle = 1'b1;
         while (tx_rst_n === 1'b1) begin
             @(negedge clk_a);
-            if (!tx_rst_n) break;
+            if (!tx_rst_n) disable drv_a_blk;
             if (!$q_empty(0)) begin
                 drv_idle = 1'b0;
                 $q_pop(0, pop_base, pop_cnt, pop_gap1, pop_gap2, pop_split);
                 for (w = 0; w < pop_cnt; w++) begin
-                    if (!tx_rst_n) break;
+                    if (!tx_rst_n) disable drv_a_blk;
                     cur_gap = (w < pop_split) ? pop_gap1 : pop_gap2;
                     for (g = 0; g < cur_gap; g++) begin
                         valid_ready_in_m2s.valid = 1'b0;
                         @(posedge clk_a);
-                        if (!tx_rst_n) break;
+                        if (!tx_rst_n) disable drv_a_blk;
                         @(negedge clk_a);
                     end
-                    if (!tx_rst_n) break;
+                    if (!tx_rst_n) disable drv_a_blk;
                     valid_ready_in_m2s.valid = 1'b1;
                     valid_ready_in_m2s.data  = pop_base[DATA_W-1:0] + w[DATA_W-1:0];
                     @(posedge clk_a);
@@ -133,13 +133,13 @@ module tb_driver #(
 
     // Domínio clk_b: aguarda pedido na fila VPI (id=3), espera rx_done e consome 16 palavras
     int pop_consume, tmo;
-    always begin
+    always begin : drv_b_blk
         rx_out_s2m       = '0;
         drv_consume_done = 1'b0;
         wait (tx_rst_n === 1'b1);
         while (tx_rst_n === 1'b1) begin
             @(posedge clk_b);
-            if (!tx_rst_n) break;
+            if (!tx_rst_n) disable drv_b_blk;
             if (!$q_empty(3)) begin
                 $q_pop(3, pop_consume);
                 drv_consume_done = 1'b0;
@@ -308,13 +308,17 @@ module tb_top;
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
     ) u_duv (
-        .clk_a              (clk_a),
-        .clk_b              (clk_b),
-        .rst_n              (rst_n),
-        .valid_ready_in_m2s (valid_ready_in_m2s),
-        .valid_ready_in_s2m (valid_ready_in_s2m),
-        .rx_out_m2s         (rx_out_m2s),
-        .rx_out_s2m         (rx_out_s2m)
+        .CLK_A     (clk_a),
+        .CLK_B     (clk_b),
+        .RST_N     (rst_n),
+        .DATA_IN   (valid_ready_in_m2s.data),
+        .IN_VALID  (valid_ready_in_m2s.valid),
+        .IN_READY  (valid_ready_in_s2m.ready),
+        .RX_DONE   (rx_out_m2s.rx_done),
+        .DATA_OUT  (rx_out_m2s.data_out),
+        .OUT_VALID (rx_out_m2s.out_valid),
+        .OUT_READY (rx_out_s2m.out_ready),
+        .OUT_DONE  (rx_out_m2s.out_done)
     );
 
     tb_monitor #(.DATA_W(DATA_W)) u_monitor (.*);

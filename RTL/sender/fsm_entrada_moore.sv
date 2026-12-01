@@ -1,5 +1,8 @@
 `timescale 1ns / 1ps
 
+// FSM de entrada do Sender (VALID / READY - domínio clk_a)
+// Aceita exatamente DEPTH (16) palavras por ciclo de reset. Após a 16ª palavra
+// aceita, vai para WR_DONE e mantém ready = 0 até o próximo reset.
 module fsm_entrada_moore #(
     parameter int ADDR_W = 4
 )(
@@ -7,7 +10,7 @@ module fsm_entrada_moore #(
     input  logic              rst_n,
     input  valid_ready_m2s_t  valid_ready_in_m2s,
     output valid_ready_s2m_t  valid_ready_in_s2m,
-    input  logic [ADDR_W:0]   next_count,
+    input  logic [ADDR_W:0]   next_count, // mantido por compatibilidade (não usado)
     output logic              inc,
     output logic              wr_en
 );
@@ -15,10 +18,13 @@ module fsm_entrada_moore #(
 
     typedef enum logic {
         WR_ACCEPT = 1'b0,
-        WR_FULL   = 1'b1
+        WR_DONE   = 1'b1
     } state_t;
 
     state_t state, next_state;
+
+    // Contador de palavras aceitas no bloco atual (0..DEPTH)
+    logic [ADDR_W:0] wr_total;
 
     // Saída de Moore: depende apenas do estado atual
     assign valid_ready_in_s2m.ready = (state == WR_ACCEPT);
@@ -31,21 +37,24 @@ module fsm_entrada_moore #(
         next_state = state;
         case (state)
             WR_ACCEPT: begin
-                if (inc && (next_count == DEPTH))
-                    next_state = WR_FULL;
+                if (inc && (wr_total == DEPTH - 1))
+                    next_state = WR_DONE;
             end
-            WR_FULL: begin
-                if (next_count < DEPTH)
-                    next_state = WR_ACCEPT;
+            WR_DONE: begin
+                next_state = WR_DONE; // bloco completo: aguarda reset
             end
             default: next_state = WR_ACCEPT;
         endcase
     end
 
     always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n)
-            state <= WR_ACCEPT;
-        else
+        if (!rst_n) begin
+            state    <= WR_ACCEPT;
+            wr_total <= '0;
+        end else begin
             state <= next_state;
+            if (inc)
+                wr_total <= wr_total + 1'b1;
+        end
     end
 endmodule

@@ -25,6 +25,10 @@ module tb_generator #(
             done          <= 1'b0;
         end else if (drv_ready && !done) begin
             tx_valid <= 1'b1;
+            if (step >= 9 && step <= 30) begin
+                // Rajada até completar 16 palavras -> WR_DONE e permanência em WR_DONE
+                tx_in_valid <= 1'b1; tx_next_count <= 5'd0;
+            end else
             case (step)
                 // Idle em WR_ACCEPT
                 0: begin tx_in_valid <= 1'b0; tx_next_count <= 5'd0;  end
@@ -32,12 +36,12 @@ module tb_generator #(
                 1: begin tx_in_valid <= 1'b1; tx_next_count <= 5'd1;  end
                 2: begin tx_in_valid <= 1'b1; tx_next_count <= 5'd5;  end
                 3: begin tx_in_valid <= 1'b1; tx_next_count <= 5'd15; end
-                // Transição WR_ACCEPT -> WR_FULL (next_count == 16)
+                // Escritas com next_count variado (não afeta a FSM)
                 4: begin tx_in_valid <= 1'b1; tx_next_count <= 5'd16; end
-                // Permanência em WR_FULL
+                // Mais escritas
                 5: begin tx_in_valid <= 1'b1; tx_next_count <= 5'd16; end
                 6: begin tx_in_valid <= 1'b0; tx_next_count <= 5'd16; end
-                // Retorno WR_FULL -> WR_ACCEPT (next_count < 16)
+                // Pausa (valid = 0)
                 7: begin tx_in_valid <= 1'b0; tx_next_count <= 5'd15; end
                 // Nova escrita após retorno
                 8: begin tx_in_valid <= 1'b1; tx_next_count <= 5'd16; end

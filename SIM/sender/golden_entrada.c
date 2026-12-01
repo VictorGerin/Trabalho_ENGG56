@@ -2,9 +2,10 @@
 #include <stddef.h>
 
 #define WR_ACCEPT 0
-#define WR_FULL   1
+#define WR_DONE   1
 
 static int golden_state = WR_ACCEPT;
+static int golden_total = 0; /* palavras aceitas no bloco */
 
 static int get_int_arg(vpiHandle arg_iter) {
     vpiHandle arg = vpi_scan(arg_iter);
@@ -37,22 +38,20 @@ static PLI_INT32 golden_entrada_calltf(PLI_BYTE8 *user_data) {
 
     if (!rst_n) {
         golden_state = WR_ACCEPT;
+        golden_total = 0;
         exp_in_ready = 1;
         exp_inc      = 0;
         exp_wr_en    = 0;
     } else {
         exp_in_ready = (golden_state == WR_ACCEPT) ? 1 : 0;
-        exp_inc      = (golden_state == WR_ACCEPT) && in_valid && (next_count <= 16) ? 1 : 0;
+        (void)next_count;
+        exp_inc      = (golden_state == WR_ACCEPT) && in_valid ? 1 : 0;
         exp_wr_en    = exp_inc;
 
-        if (golden_state == WR_ACCEPT) {
-            if (exp_inc && (next_count == 16)) {
-                golden_state = WR_FULL;
-            }
-        } else {
-            if (next_count < 16) {
-                golden_state = WR_ACCEPT;
-            }
+        /* Bloco de 16 palavras por reset: após a 16ª fica em WR_DONE */
+        if (golden_state == WR_ACCEPT && exp_inc) {
+            if (golden_total == 15) golden_state = WR_DONE;
+            golden_total++;
         }
     }
 
