@@ -75,10 +75,13 @@ module tb_top;
     real half_period_b = 5.0;
     real phase_shift_b = 0.0;
 
-    // 3 barramentos SystemVerilog
-    valid_ready_if #(.DATA_W(DATA_W)) in_bus   ();
-    req_ack_if     #(.DATA_W(DATA_W)) link_bus ();
-    rx_out_if      #(.DATA_W(DATA_W)) out_bus  ();
+    // Barramentos em struct packed
+    valid_ready_m2s_t in_m2s;
+    valid_ready_s2m_t in_s2m;
+    req_ack_m2s_t     link_m2s;
+    req_ack_s2m_t     link_s2m;
+    rx_out_m2s_t      out_m2s;
+    rx_out_s2m_t      out_s2m;
 
     initial begin
         clk_a = 1'b0;
@@ -96,10 +99,12 @@ module tb_top;
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
     ) u_sender (
-        .clk    (clk_a),
-        .rst_n  (rst_n),
-        .in_if  (in_bus),
-        .out_if (link_bus)
+        .clk     (clk_a),
+        .rst_n   (rst_n),
+        .in_m2s  (in_m2s),
+        .in_s2m  (in_s2m),
+        .out_m2s (link_m2s),
+        .out_s2m (link_s2m)
     );
 
     receiver #(
@@ -107,28 +112,24 @@ module tb_top;
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
     ) u_receiver (
-        .clk       (clk_b),
-        .rst_n     (rst_n),
-        .in_req    (link_bus.req),
-        .in_ack    (link_bus.ack),
-        .in_data   (link_bus.data),
-        .rx_done   (out_bus.rx_done),
-        .out_ready (out_bus.out_ready),
-        .data_out  (out_bus.data_out),
-        .out_valid (out_bus.out_valid),
-        .out_done  (out_bus.out_done)
+        .clk     (clk_b),
+        .rst_n   (rst_n),
+        .in_m2s  (link_m2s),
+        .in_s2m  (link_s2m),
+        .out_m2s (out_m2s),
+        .out_s2m (out_s2m)
     );
 
     tb_checker #(.DATA_W(DATA_W)) u_checker (
         .clk_a     (clk_a),
         .clk_b     (clk_b),
         .rst_n     (rst_n),
-        .in_valid  (in_bus.valid),
-        .in_ready  (in_bus.ready),
-        .in_data   (in_bus.data),
-        .out_valid (out_bus.out_valid),
-        .out_ready (out_bus.out_ready),
-        .data_out  (out_bus.data_out)
+        .in_valid  (in_m2s.valid),
+        .in_ready  (in_s2m.ready),
+        .in_data   (in_m2s.data),
+        .out_valid (out_m2s.out_valid),
+        .out_ready (out_s2m.out_ready),
+        .data_out  (out_m2s.data_out)
     );
 
     task automatic run_scenario(
@@ -143,9 +144,9 @@ module tb_top;
 
         u_checker.reset_counts();
         rst_n             = 1'b0;
-        in_bus.valid      = 1'b0;
-        in_bus.data       = 16'h0000;
-        out_bus.out_ready = 1'b0;
+        in_m2s.valid      = 1'b0;
+        in_m2s.data       = 16'h0000;
+        out_s2m.out_ready = 1'b0;
         repeat (4) @(posedge clk_a);
         repeat (4) @(posedge clk_b);
         rst_n = 1'b1;
@@ -153,43 +154,43 @@ module tb_top;
         // Envia 16 palavras no domínio clk_a
         for (i = 0; i < 16; i++) begin
             @(negedge clk_a);
-            in_bus.valid = 1'b1;
-            in_bus.data  = base_val + i[15:0];
+            in_m2s.valid = 1'b1;
+            in_m2s.data  = base_val + i[15:0];
             @(posedge clk_a);
-            while (!in_bus.ready) @(posedge clk_a);
+            while (!in_s2m.ready) @(posedge clk_a);
         end
         @(negedge clk_a);
-        in_bus.valid = 1'b0;
-        in_bus.data  = 16'h0000;
+        in_m2s.valid = 1'b0;
+        in_m2s.data  = 16'h0000;
 
         // Aguarda rx_done no domínio clk_b (com timeout)
         begin : wait_rx_blk
             int tmo;
             tmo = 0;
-            while (!out_bus.rx_done && tmo < 2000) begin
+            while (!out_m2s.rx_done && tmo < 2000) begin
                 @(posedge clk_b);
                 tmo++;
             end
-            if (!out_bus.rx_done)
+            if (!out_m2s.rx_done)
                 $display("[TIMEOUT rx_done] %s em t=%0t", name, $time);
         end
 
         // Consome 16 palavras no domínio clk_b
         @(negedge clk_b);
-        out_bus.out_ready = 1'b1;
+        out_s2m.out_ready = 1'b1;
         begin : wait_out_blk
             int tmo;
             tmo = 0;
-            while (!out_bus.out_done && tmo < 200) begin
+            while (!out_m2s.out_done && tmo < 200) begin
                 @(posedge clk_b);
                 tmo++;
             end
-            if (!out_bus.out_done)
+            if (!out_m2s.out_done)
                 $display("[TIMEOUT out_done] %s em t=%0t", name, $time);
         end
 
         @(negedge clk_b);
-        out_bus.out_ready = 1'b0;
+        out_s2m.out_ready = 1'b0;
         repeat (2) @(posedge clk_b);
 
         $display("[CENARIO] %-32s | recebidas=%0d/16", name, u_checker.rx_word_idx);

@@ -1,0 +1,101 @@
+`timescale 1ns / 1ps
+
+module receiver #(
+    parameter int DATA_W = 16,
+    parameter int DEPTH  = 16,
+    parameter int ADDR_W = 4
+)(
+    input  logic         clk,
+    input  logic         rst_n,
+
+    // Barramento de entrada REQ / ACK (vindo do sender)
+    input  req_ack_m2s_t in_m2s,
+    output req_ack_s2m_t in_s2m,
+
+    // Barramento de saída VALID / READY + controle
+    output rx_out_m2s_t  out_m2s,
+    input  rx_out_s2m_t  out_s2m
+);
+    // Memória BRAM interna (16 palavras de 16 bits)
+    logic [DATA_W-1:0] bram [0:DEPTH-1];
+
+    logic [ADDR_W-1:0] wr_ptr;
+    logic [ADDR_W-1:0] rd_ptr;
+    logic [ADDR_W:0]   count;
+
+    logic wr_en;
+    logic dec;
+
+    // Sincronizador de 2 estágios para in_m2s.req
+    logic in_req_ff1;
+    logic in_req_sync;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            in_req_ff1  <= 1'b0;
+            in_req_sync <= 1'b0;
+        end else begin
+            in_req_ff1  <= in_m2s.req;
+            in_req_sync <= in_req_ff1;
+        end
+    end
+
+    // Endereço efetivo de leitura para pré-buscar o próximo dado quando dec == 1
+    logic [ADDR_W-1:0] eff_rd_addr;
+    logic [DATA_W-1:0] bram_rd_data;
+
+    assign eff_rd_addr  = dec ? (rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1}) : rd_ptr;
+    assign bram_rd_data = bram[eff_rd_addr];
+
+    fsm_rx_entrada_moore #(
+        .DEPTH (DEPTH),
+        .ADDR_W(ADDR_W)
+    ) u_fsm_rx_in (
+        .clk         (clk),
+        .rst_n       (rst_n),
+        .in_req_sync (in_req_sync),
+        .count       (count),
+        .out_done    (out_m2s.out_done),
+        .in_ack      (in_s2m.ack),
+        .wr_en       (wr_en),
+        .rx_done     (out_m2s.rx_done)
+    );
+
+    fsm_rx_saida_moore #(
+        .DATA_W(DATA_W),
+        .ADDR_W(ADDR_W)
+    ) u_fsm_rx_out (
+        .clk          (clk),
+        .rst_n        (rst_n),
+        .rx_done      (out_m2s.rx_done),
+        .out_ready    (out_s2m.out_ready),
+        .count        (count),
+        .bram_rd_data (bram_rd_data),
+        .out_valid    (out_m2s.out_valid),
+        .out_done     (out_m2s.out_done),
+        .dec          (dec),
+        .data_out     (out_m2s.data_out)
+    );
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            wr_ptr <= '0;
+            rd_ptr <= '0;
+            count  <= '0;
+        end else begin
+            if (wr_en && !dec)
+                count <= count + 5'd1;
+            else if (!wr_en && dec)
+                count <= count - 5'd1;
+
+            if (wr_en) begin
+                bram[wr_ptr] <= in_m2s.data;
+                wr_ptr       <= wr_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
+            end
+
+            if (dec) begin
+                rd_ptr <= rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
+            end
+        end
+    end
+endmodule

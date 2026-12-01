@@ -234,25 +234,29 @@ module tb_sender;
     tb_generator #(.DATA_W(DATA_W)) u_generator (.done(gen_done), .*);
     tb_driver    #(.DATA_W(DATA_W)) u_driver    (.*);
 
-    valid_ready_if #(.DATA_W(DATA_W)) in_bus  ();
-    req_ack_if     #(.DATA_W(DATA_W)) out_bus ();
+    valid_ready_m2s_t in_m2s;
+    valid_ready_s2m_t in_s2m;
+    req_ack_m2s_t     out_m2s;
+    req_ack_s2m_t     out_s2m;
 
-    assign in_bus.valid = in_valid;
-    assign in_ready     = in_bus.ready;
-    assign in_bus.data  = in_data;
-    assign out_req      = out_bus.req;
-    assign out_bus.ack  = out_ack;
-    assign out_data     = out_bus.data;
+    assign in_m2s.valid = in_valid;
+    assign in_ready     = in_s2m.ready;
+    assign in_m2s.data  = in_data;
+    assign out_req      = out_m2s.req;
+    assign out_s2m.ack  = out_ack;
+    assign out_data     = out_m2s.data;
 
     sender #(
         .DATA_W(DATA_W),
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
     ) dut (
-        .clk    (clk),
-        .rst_n  (rst_n),
-        .in_if  (in_bus),
-        .out_if (out_bus)
+        .clk     (clk),
+        .rst_n   (rst_n),
+        .in_m2s  (in_m2s),
+        .in_s2m  (in_s2m),
+        .out_m2s (out_m2s),
+        .out_s2m (out_s2m)
     );
 
     tb_monitor #(.DATA_W(DATA_W)) u_monitor (.*);

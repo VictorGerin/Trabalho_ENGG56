@@ -3,12 +3,13 @@
 module fsm_entrada_moore #(
     parameter int ADDR_W = 4
 )(
-    input  logic          clk,
-    input  logic          rst_n,
-    valid_ready_if        in_if,
-    input  logic [ADDR_W:0] next_count,
-    output logic          inc,
-    output logic          wr_en
+    input  logic              clk,
+    input  logic              rst_n,
+    input  valid_ready_m2s_t  in_m2s,
+    output valid_ready_s2m_t  in_s2m,
+    input  logic [ADDR_W:0]   next_count,
+    output logic              inc,
+    output logic              wr_en
 );
     localparam int DEPTH = (1 << ADDR_W);
 
@@ -20,10 +21,10 @@ module fsm_entrada_moore #(
     state_t state, next_state;
 
     // Saída de Moore: depende apenas do estado atual
-    assign in_if.ready = (state == WR_ACCEPT);
+    assign in_s2m.ready = (state == WR_ACCEPT);
 
     // Sinais de controle da escrita (habilita quando aceitando e há dado válido)
-    assign inc   = (state == WR_ACCEPT) && in_if.valid;
+    assign inc   = (state == WR_ACCEPT) && in_m2s.valid;
     assign wr_en = inc;
 
     always_comb begin

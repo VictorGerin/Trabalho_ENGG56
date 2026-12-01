@@ -5,14 +5,16 @@ module sender #(
     parameter int DEPTH  = 16,
     parameter int ADDR_W = 4
 )(
-    input  logic clk,
-    input  logic rst_n,
+    input  logic             clk,
+    input  logic             rst_n,
 
     // Barramento de entrada (VALID / READY)
-    valid_ready_if in_if,
+    input  valid_ready_m2s_t in_m2s,
+    output valid_ready_s2m_t in_s2m,
 
     // Barramento de saída (REQ / ACK)
-    req_ack_if     out_if
+    output req_ack_m2s_t     out_m2s,
+    input  req_ack_s2m_t     out_s2m
 );
     // Memória BRAM interna (16 palavras de 16 bits)
     logic [DATA_W-1:0] bram [0:DEPTH-1];
@@ -27,17 +29,17 @@ module sender #(
     logic              rd_en;
     logic [ADDR_W:0]   next_count;
 
-    // Sincronizador de 2 estágios para out_if.ack
+    // Sincronizador de 2 estágios para out_s2m.ack
     logic              out_ack_ff1;
-    logic              out_ack_sync;
+    req_ack_s2m_t      out_s2m_sync;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            out_ack_ff1  <= 1'b0;
-            out_ack_sync <= 1'b0;
+            out_ack_ff1      <= 1'b0;
+            out_s2m_sync.ack <= 1'b0;
         end else begin
-            out_ack_ff1  <= out_if.ack;
-            out_ack_sync <= out_ack_ff1;
+            out_ack_ff1      <= out_s2m.ack;
+            out_s2m_sync.ack <= out_ack_ff1;
         end
     end
 
@@ -62,7 +64,8 @@ module sender #(
     ) u_fsm_in (
         .clk        (clk),
         .rst_n      (rst_n),
-        .in_if      (in_if),
+        .in_m2s     (in_m2s),
+        .in_s2m     (in_s2m),
         .next_count (next_count),
         .inc        (inc),
         .wr_en      (wr_en)
@@ -74,8 +77,8 @@ module sender #(
     ) u_fsm_out (
         .clk          (clk),
         .rst_n        (rst_n),
-        .out_if       (out_if),
-        .out_ack_sync (out_ack_sync),
+        .out_m2s      (out_m2s),
+        .out_s2m_sync (out_s2m_sync),
         .count        (count),
         .next_count   (next_count),
         .bram_rd_data (bram_rd_data),
@@ -92,7 +95,7 @@ module sender #(
             count <= next_count;
 
             if (wr_en) begin
-                bram[wr_ptr] <= in_if.data;
+                bram[wr_ptr] <= in_m2s.data;
                 wr_ptr       <= wr_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
             end
 
