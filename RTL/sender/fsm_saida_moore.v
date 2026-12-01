@@ -15,10 +15,11 @@ module fsm_saida_moore #(
     output wire              rd_en,
     output reg  [DATA_W-1:0] out_data
 );
-    localparam RD_IDLE = 1'b0;
-    localparam RD_REQ  = 1'b1;
+    localparam [1:0] RD_IDLE         = 2'd0;
+    localparam [1:0] RD_REQ          = 2'd1;
+    localparam [1:0] RD_WAIT_ACK_LOW = 2'd2;
 
-    reg state, next_state;
+    reg [1:0] state, next_state;
     reg load_data;
 
     // Saída de Moore: depende apenas do estado atual
@@ -42,7 +43,13 @@ module fsm_saida_moore #(
 
             RD_REQ: begin
                 if (dec) begin
-                    if (next_count > 5'd0) begin
+                    next_state = RD_WAIT_ACK_LOW;
+                end
+            end
+
+            RD_WAIT_ACK_LOW: begin
+                if (!out_ack) begin
+                    if (count > 5'd0) begin
                         next_state = RD_REQ;
                         load_data  = 1'b1;
                     end else begin

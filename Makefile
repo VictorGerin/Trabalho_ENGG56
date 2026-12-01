@@ -3,7 +3,7 @@ IVERILOG_VPI = iverilog-vpi
 VVP = vvp
 FLAGS = -g2012
 
-.PHONY: all run run_entrada run_saida run_sender clean
+.PHONY: all run run_entrada run_saida run_sender run_top clean
 
 all: run
 
@@ -37,7 +37,17 @@ SIM/sender/tb_sender.vvp: RTL/sender/fsm_entrada_moore.v RTL/sender/fsm_saida_mo
 run_sender: SIM/sender/golden_sender.vpi SIM/sender/tb_sender.vvp
 	$(VVP) -MSIM/sender -mgolden_sender SIM/sender/tb_sender.vvp
 
-run: run_entrada run_saida run_sender
+# 4. Sistema Completo (Sender + Receiver)
+SIM/golden_top.vpi: SIM/golden_top.c
+	cd SIM && $(IVERILOG_VPI) golden_top.c
+
+SIM/tb_top.vvp: RTL/sender/fsm_entrada_moore.v RTL/sender/fsm_saida_moore.v RTL/sender/sender.v RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.v SIM/tb_top.sv
+	$(IVERILOG) $(FLAGS) -o $@ $^
+
+run_top: SIM/golden_top.vpi SIM/tb_top.vvp
+	$(VVP) -MSIM -mgolden_top SIM/tb_top.vvp
+
+run: run_entrada run_saida run_sender run_top
 
 clean:
 	rm -f SIM/*.vpi SIM/*.o SIM/*.vvp SIM/*.vcd SIM/*/*.vpi SIM/*/*.o SIM/*/*.vvp SIM/*/*.vcd
