@@ -7,6 +7,10 @@ FLAGS = -g2012
 
 all: run
 
+# 0. Fila VPI generica (Generator -> Driver)
+SIM/vpi_queue.vpi: SIM/vpi_queue.c
+	cd SIM && $(IVERILOG_VPI) vpi_queue.c
+
 # 1. FSM Entrada (Sender)
 SIM/sender/golden_entrada.vpi: SIM/sender/golden_entrada.c
 	cd SIM/sender && $(IVERILOG_VPI) golden_entrada.c
@@ -34,8 +38,8 @@ SIM/sender/golden_sender.vpi: SIM/sender/golden_sender.c
 SIM/sender/tb_sender.vvp: RTL/interfaces.sv RTL/sender/fsm_entrada_moore.sv RTL/sender/fsm_saida_moore.sv RTL/sender/sender.sv SIM/sender/tb_sender.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
-run_sender: SIM/sender/golden_sender.vpi SIM/sender/tb_sender.vvp
-	$(VVP) -MSIM/sender -mgolden_sender SIM/sender/tb_sender.vvp
+run_sender: SIM/vpi_queue.vpi SIM/sender/golden_sender.vpi SIM/sender/tb_sender.vvp
+	$(VVP) -MSIM -mvpi_queue -MSIM/sender -mgolden_sender SIM/sender/tb_sender.vvp
 
 # 4. Sistema Completo (Sender + Receiver)
 SIM/golden_top.vpi: SIM/golden_top.c
@@ -44,8 +48,8 @@ SIM/golden_top.vpi: SIM/golden_top.c
 SIM/tb_top.vvp: RTL/interfaces.sv RTL/sender/fsm_entrada_moore.sv RTL/sender/fsm_saida_moore.sv RTL/sender/sender.sv RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.sv RTL/top.sv SIM/tb_top.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
-run_top: SIM/golden_top.vpi SIM/tb_top.vvp
-	$(VVP) -MSIM -mgolden_top SIM/tb_top.vvp
+run_top: SIM/vpi_queue.vpi SIM/golden_top.vpi SIM/tb_top.vvp
+	$(VVP) -MSIM -mvpi_queue -mgolden_top SIM/tb_top.vvp
 
 # 5. FSM RX Entrada (Receiver)
 SIM/receiver/golden_rx_entrada.vpi: SIM/receiver/golden_rx_entrada.c
@@ -74,8 +78,8 @@ SIM/receiver/golden_receiver.vpi: SIM/receiver/golden_receiver.c
 SIM/receiver/tb_receiver.vvp: RTL/interfaces.sv RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.sv SIM/receiver/tb_receiver.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
-run_receiver: SIM/receiver/golden_receiver.vpi SIM/receiver/tb_receiver.vvp
-	$(VVP) -MSIM/receiver -mgolden_receiver SIM/receiver/tb_receiver.vvp
+run_receiver: SIM/vpi_queue.vpi SIM/receiver/golden_receiver.vpi SIM/receiver/tb_receiver.vvp
+	$(VVP) -MSIM -mvpi_queue -MSIM/receiver -mgolden_receiver SIM/receiver/tb_receiver.vvp
 
 run: run_entrada run_saida run_sender run_rx_entrada run_rx_saida run_receiver run_top
 

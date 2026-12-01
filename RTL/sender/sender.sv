@@ -80,7 +80,6 @@ module sender #(
         .req_ack_out_m2s      (req_ack_out_m2s),
         .req_ack_out_s2m_sync (req_ack_out_s2m_sync),
         .count        (count),
-        .next_count   (next_count),
         .bram_rd_data (bram_rd_data),
         .dec          (dec),
         .rd_en        (rd_en)

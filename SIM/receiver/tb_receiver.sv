@@ -1,116 +1,119 @@
 `timescale 1ns / 1ps
 
 // -----------------------------------------------------------------------------
-// 1. GENERATOR: envia 16 palavras via REQ/ACK e depois consome na saída
+// 1. GENERATOR: enfileira 16 transações na fila VPI (id=0) e solicita consumo
 // -----------------------------------------------------------------------------
 module tb_generator #(
     parameter int DATA_W = 16
 )(
-    input  logic              clk,
-    input  logic              rst_n,
-    input  logic              drv_ready,
-    input  logic              in_ack,
-    input  logic              rx_done,
-    input  logic              out_done,
-    output logic              tx_in_req,
-    output logic [DATA_W-1:0] tx_in_data,
-    output logic              tx_out_ready,
-    output logic              done
+    input  logic clk,
+    input  logic rst_n,
+    input  logic drv_idle,
+    input  logic out_done,
+    output logic done
 );
-    typedef enum logic [2:0] {
-        GEN_REQ_HIGH = 3'd0,
-        GEN_WAIT_ACK = 3'd1,
-        GEN_REQ_LOW  = 3'd2,
-        GEN_WAIT_RX  = 3'd3,
-        GEN_CONSUME  = 3'd4,
-        GEN_FINISH   = 3'd5
-    } gen_state_t;
+    initial begin
+        done = 1'b0;
+        $q_clear(0);
+        wait (rst_n === 1'b1);
+        @(posedge clk);
 
-    gen_state_t state;
-    int word_idx;
+        // Cenário 1: envia 16 palavras a partir de 0xB000 (consume=0)
+        $q_push(0, 16'hB000, 16, 0);
+        while (!$q_empty(0) || !drv_idle) @(posedge clk);
 
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            state        <= GEN_REQ_HIGH;
-            word_idx     <= 0;
-            tx_in_req    <= 1'b0;
-            tx_in_data   <= '0;
-            tx_out_ready <= 1'b0;
-            done         <= 1'b0;
-        end else if (drv_ready && !done) begin
-            case (state)
-                GEN_REQ_HIGH: begin
-                    tx_in_req  <= 1'b1;
-                    tx_in_data <= 16'hB000 + word_idx[15:0];
-                    state      <= GEN_WAIT_ACK;
-                end
-                GEN_WAIT_ACK: begin
-                    if (in_ack) begin
-                        tx_in_req <= 1'b0;
-                        state     <= GEN_REQ_LOW;
-                    end
-                end
-                GEN_REQ_LOW: begin
-                    if (!in_ack) begin
-                        if (word_idx == 15) begin
-                            state <= GEN_WAIT_RX;
-                        end else begin
-                            word_idx <= word_idx + 1;
-                            state    <= GEN_REQ_HIGH;
-                        end
-                    end
-                end
-                GEN_WAIT_RX: begin
-                    if (rx_done) begin
-                        tx_out_ready <= 1'b1;
-                        state        <= GEN_CONSUME;
-                    end
-                end
-                GEN_CONSUME: begin
-                    if (out_done) begin
-                        tx_out_ready <= 1'b0;
-                        state        <= GEN_FINISH;
-                    end
-                end
-                GEN_FINISH: begin
-                    done <= 1'b1;
-                end
-            endcase
-        end
+        // Cenário 2: habilita consumo na saída (count=0, consume=1)
+        $q_push(0, 16'h0000, 0, 1);
+        wait (out_done === 1'b1);
+        done = 1'b1;
     end
 endmodule
 
 // -----------------------------------------------------------------------------
-// 2. DRIVER
+// 2. DRIVER: consome transações da fila VPI (id=0) e executa REQ/ACK e VALID/READY
 // -----------------------------------------------------------------------------
 module tb_driver #(
     parameter int DATA_W = 16
 )(
     input  logic              clk,
     input  logic              rst_n,
-    input  logic              tx_in_req,
-    input  logic [DATA_W-1:0] tx_in_data,
-    input  logic              tx_out_ready,
-    output logic              drv_ready,
+    input  logic              in_ack,
+    input  logic              rx_done,
+    input  logic              out_done,
+    output logic              drv_idle,
     output req_ack_m2s_t      req_ack_in_m2s,
     output rx_out_s2m_t       rx_out_s2m
 );
-    assign drv_ready = rst_n;
+    typedef enum logic [1:0] {
+        DRV_IDLE     = 2'd0,
+        DRV_WAIT_ACK = 2'd1,
+        DRV_WAIT_LOW = 2'd2
+    } drv_state_t;
+
+    drv_state_t state;
+    int pop_base, pop_cnt, pop_consume;
+    int rem_cnt;
+    logic consume_en;
+    logic [DATA_W-1:0] cur_base;
+
+    assign drv_idle = rst_n && (state == DRV_IDLE) && (rem_cnt == 0);
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            req_ack_in_m2s  <= '0;
-            rx_out_s2m <= '0;
+            state                <= DRV_IDLE;
+            req_ack_in_m2s       <= '0;
+            rx_out_s2m.out_ready <= 1'b0;
+            rem_cnt              <= 0;
+            consume_en           <= 1'b0;
+            cur_base             <= '0;
         end else begin
-            req_ack_in_m2s.req        <= tx_in_req;
-            req_ack_in_m2s.data       <= tx_in_data;
-            rx_out_s2m.out_ready <= tx_out_ready;
+            // Protocolo REQ/ACK (4 fases) na entrada
+            case (state)
+                DRV_IDLE: begin
+                    if (rem_cnt > 0) begin
+                        req_ack_in_m2s.req  <= 1'b1;
+                        req_ack_in_m2s.data <= cur_base;
+                        cur_base            <= cur_base + 1'b1;
+                        rem_cnt             <= rem_cnt - 1;
+                        state               <= DRV_WAIT_ACK;
+                    end else if (!$q_empty(0)) begin
+                        $q_pop(0, pop_base, pop_cnt, pop_consume);
+                        consume_en <= pop_consume[0];
+                        if (pop_cnt > 0) begin
+                            req_ack_in_m2s.req  <= 1'b1;
+                            req_ack_in_m2s.data <= pop_base[DATA_W-1:0];
+                            cur_base            <= pop_base[DATA_W-1:0] + 1'b1;
+                            rem_cnt             <= pop_cnt - 1;
+                            state               <= DRV_WAIT_ACK;
+                        end
+                    end
+                end
+                DRV_WAIT_ACK: begin
+                    if (in_ack) begin
+                        req_ack_in_m2s.req <= 1'b0;
+                        state              <= DRV_WAIT_LOW;
+                    end
+                end
+                DRV_WAIT_LOW: begin
+                    if (!in_ack) begin
+                        state <= DRV_IDLE;
+                    end
+                end
+                default: state <= DRV_IDLE;
+            endcase
+
+            // Protocolo de consumo na saída
+            if (consume_en && rx_done && !out_done) begin
+                rx_out_s2m.out_ready <= 1'b1;
+            end else if (out_done || !consume_en) begin
+                rx_out_s2m.out_ready <= 1'b0;
+            end
         end
     end
 endmodule
 
 // -----------------------------------------------------------------------------
-// 3. MONITOR
+// 3. MONITOR: observa passivamente os pinos e enfileira na fila VPI (id=1)
 // -----------------------------------------------------------------------------
 module tb_monitor #(
     parameter int DATA_W = 16
@@ -120,40 +123,23 @@ module tb_monitor #(
     input  req_ack_m2s_t      req_ack_in_m2s,
     input  req_ack_s2m_t      req_ack_in_s2m,
     input  rx_out_m2s_t       rx_out_m2s,
-    input  rx_out_s2m_t       rx_out_s2m,
-    output logic              mon_valid,
-    output logic              mon_rst_n,
-    output logic              mon_in_ack,
-    output logic [DATA_W-1:0] mon_in_data,
-    output logic              mon_out_valid,
-    output logic              mon_out_ready,
-    output logic [DATA_W-1:0] mon_data_out
+    input  rx_out_s2m_t       rx_out_s2m
 );
-    always_ff @(posedge clk) begin
-        mon_valid     <= 1'b1;
-        mon_rst_n     <= rst_n;
-        mon_in_ack    <= req_ack_in_s2m.ack;
-        mon_in_data   <= req_ack_in_m2s.data;
-        mon_out_valid <= rx_out_m2s.out_valid;
-        mon_out_ready <= rx_out_s2m.out_ready;
-        mon_data_out  <= rx_out_m2s.data_out;
+    initial $q_clear(1);
+
+    always @(posedge clk) begin
+        $q_push(1, rst_n, req_ack_in_s2m.ack, req_ack_in_m2s.data,
+                rx_out_m2s.out_valid, rx_out_s2m.out_ready, rx_out_m2s.data_out);
     end
 endmodule
 
 // -----------------------------------------------------------------------------
-// 4. CHECKER
+// 4. CHECKER: consome da fila VPI (id=1) e compara com $golden_receiver
 // -----------------------------------------------------------------------------
 module tb_checker #(
     parameter int DATA_W = 16
 )(
-    input  logic              clk,
-    input  logic              mon_valid,
-    input  logic              mon_rst_n,
-    input  logic              mon_in_ack,
-    input  logic [DATA_W-1:0] mon_in_data,
-    input  logic              mon_out_valid,
-    input  logic              mon_out_ready,
-    input  logic [DATA_W-1:0] mon_data_out
+    input  logic              clk
 );
     int pass_count = 0;
     int fail_count = 0;
@@ -161,26 +147,28 @@ module tb_checker #(
 
     int exp_data;
     int exp_ok;
+    int m_rst_n, m_in_ack, m_in_data, m_out_valid, m_out_ready, m_data_out;
 
     always @(posedge clk) begin
-        if (mon_valid) begin
+        while (!$q_empty(1)) begin
             logic in_fire;
             logic out_fire;
-            in_fire  = mon_rst_n && mon_in_ack && !prev_ack;
-            out_fire = mon_rst_n && mon_out_valid && mon_out_ready;
-            prev_ack <= mon_rst_n ? mon_in_ack : 1'b0;
+            $q_pop(1, m_rst_n, m_in_ack, m_in_data, m_out_valid, m_out_ready, m_data_out);
+            in_fire  = m_rst_n[0] && m_in_ack[0] && !prev_ack;
+            out_fire = m_rst_n[0] && m_out_valid[0] && m_out_ready[0];
+            prev_ack <= m_rst_n[0] ? m_in_ack[0] : 1'b0;
 
-            $golden_receiver(mon_rst_n, in_fire, mon_in_data, out_fire, exp_data, exp_ok);
+            $golden_receiver(m_rst_n[0], in_fire, m_in_data[DATA_W-1:0], out_fire, exp_data, exp_ok);
 
             if (!exp_ok) begin
                 fail_count++;
                 $display("[FAIL] t=%0t | Erro na fila do modelo ouro", $time);
             end else if (out_fire) begin
-                if (mon_data_out === exp_data[DATA_W-1:0]) begin
+                if (m_data_out[DATA_W-1:0] === exp_data[DATA_W-1:0]) begin
                     pass_count++;
                 end else begin
                     fail_count++;
-                    $display("[DATA FAIL] t=%0t | duv=%h EXP=%h", $time, mon_data_out, exp_data[DATA_W-1:0]);
+                    $display("[DATA FAIL] t=%0t | duv=%h EXP=%h", $time, m_data_out[DATA_W-1:0], exp_data[DATA_W-1:0]);
                 end
             end
         end
@@ -206,10 +194,8 @@ module tb_receiver;
     logic clk;
     logic rst_n;
 
-    logic              drv_ready;
-    logic              tx_in_req;
-    logic [DATA_W-1:0] tx_in_data;
-    logic              tx_out_ready;
+    logic              drv_idle;
+    logic              tx_consume;
     logic              gen_done;
 
     req_ack_m2s_t      req_ack_in_m2s;
@@ -229,19 +215,23 @@ module tb_receiver;
     always #5 clk = ~clk;
 
     tb_generator #(.DATA_W(DATA_W)) u_generator (
-        .clk          (clk),
-        .rst_n        (rst_n),
-        .drv_ready    (drv_ready),
-        .in_ack       (req_ack_in_s2m.ack),
-        .rx_done      (rx_out_m2s.rx_done),
-        .out_done     (rx_out_m2s.out_done),
-        .tx_in_req    (tx_in_req),
-        .tx_in_data   (tx_in_data),
-        .tx_out_ready (tx_out_ready),
-        .done         (gen_done)
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .drv_idle   (drv_idle),
+        .out_done   (rx_out_m2s.out_done),
+        .done       (gen_done)
     );
 
-    tb_driver #(.DATA_W(DATA_W)) u_driver (.*);
+    tb_driver #(.DATA_W(DATA_W)) u_driver (
+        .clk            (clk),
+        .rst_n          (rst_n),
+        .in_ack         (req_ack_in_s2m.ack),
+        .rx_done        (rx_out_m2s.rx_done),
+        .out_done       (rx_out_m2s.out_done),
+        .drv_idle       (drv_idle),
+        .req_ack_in_m2s (req_ack_in_m2s),
+        .rx_out_s2m     (rx_out_s2m)
+    );
 
     receiver #(
         .DATA_W(DATA_W),

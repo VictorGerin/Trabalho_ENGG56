@@ -1,25 +1,20 @@
 `timescale 1ns / 1ps
 
 // -----------------------------------------------------------------------------
-// 1. GENERATOR: orquestra os 6 cenários de clock e gera transações
+// 1. GENERATOR: orquestra os cenários e enfileira transações na fila VPI (id=0)
 // -----------------------------------------------------------------------------
 module tb_generator #(
     parameter int DATA_W = 16
 )(
-    input  logic              clk_a,
-    input  logic              clk_b,
-    input  logic              drv_ready,
-    input  logic              in_ready,
-    input  logic              rx_done,
-    input  logic              out_done,
-    output logic              tx_rst_n,
-    output logic              tx_in_valid,
-    output logic [DATA_W-1:0] tx_in_data,
-    output logic              tx_out_ready,
-    output real               hp_a,
-    output real               hp_b,
-    output int                scenario_id,
-    output logic              done
+    input  logic clk_a,
+    input  logic clk_b,
+    input  logic drv_idle,
+    input  logic drv_consume_done,
+    output logic tx_rst_n,
+    output real  hp_a,
+    output real  hp_b,
+    output int   scenario_id,
+    output logic done
 );
     task automatic run_scenario(
         input int id,
@@ -30,79 +25,36 @@ module tb_generator #(
         input int gap_first  = 0,
         input int gap_second = 0
     );
-        int i, g, cur_gap;
-        scenario_id  = id;
-        hp_a         = a_hp;
-        hp_b         = b_hp;
-        tx_rst_n     = 1'b0;
-        tx_in_valid  = 1'b0;
-        tx_in_data   = 16'h0000;
-        tx_out_ready = 1'b0;
+        scenario_id = id;
+        hp_a        = a_hp;
+        hp_b        = b_hp;
+        tx_rst_n    = 1'b0;
+        $q_clear(0);
+        $q_clear(3);
         repeat (4) @(posedge clk_a);
         repeat (4) @(posedge clk_b);
         tx_rst_n = 1'b1;
         repeat (3) @(posedge clk_a);
         repeat (3) @(posedge clk_b);
 
-        // Envia 16 palavras no domínio clk_a
-        for (i = 0; i < 16; i++) begin
-            cur_gap = (i < 6) ? gap_first : gap_second;
-            for (g = 0; g < cur_gap; g++) begin
-                @(negedge clk_a);
-                tx_in_valid = 1'b0;
-                @(posedge clk_a);
-            end
-            @(negedge clk_a);
-            tx_in_valid = 1'b1;
-            tx_in_data  = base_val + i[15:0];
-            @(posedge clk_a);
-            while (!in_ready) @(posedge clk_a);
-        end
-        @(negedge clk_a);
-        tx_in_valid = 1'b0;
-        tx_in_data  = 16'h0000;
+        // Enfileira 1 descritor de cenário na fila VPI (id=0): (base, count, gap1, gap2, split)
+        $q_push(0, base_val, 16, gap_first, gap_second, 6);
+        while (!$q_empty(0) || !drv_idle) @(posedge clk_a);
 
-        // Aguarda rx_done no domínio clk_b
-        begin : wait_rx_blk
-            int tmo;
-            tmo = 0;
-            while (!rx_done && tmo < 2000) begin
-                @(posedge clk_b);
-                tmo++;
-            end
-            if (!rx_done) $display("[TIMEOUT rx_done] %s em t=%0t", name, $time);
-        end
+        // Solicita ao Driver (domínio clk_b) o consumo das 16 palavras via fila VPI (id=3)
+        $q_push(3, 1);
+        wait (drv_consume_done === 1'b1);
 
-        // Consome 16 palavras no domínio clk_b
-        @(negedge clk_b);
-        tx_out_ready = 1'b1;
-        begin : wait_out_blk
-            int tmo;
-            tmo = 0;
-            while (!out_done && tmo < 200) begin
-                @(posedge clk_b);
-                tmo++;
-            end
-            if (!out_done) $display("[TIMEOUT out_done] %s em t=%0t", name, $time);
-        end
-
-        @(negedge clk_b);
-        tx_out_ready = 1'b0;
         repeat (2) @(posedge clk_b);
         $display("[CENARIO] %-32s | concluido", name);
     endtask
 
     initial begin
-        done         = 1'b0;
-        hp_a         = 5.0;
-        hp_b         = 5.0;
-        tx_rst_n     = 1'b0;
-        tx_in_valid  = 1'b0;
-        tx_in_data   = 16'h0000;
-        tx_out_ready = 1'b0;
-        scenario_id  = 0;
-
-        wait (drv_ready);
+        done        = 1'b0;
+        hp_a        = 5.0;
+        hp_b        = 5.0;
+        tx_rst_n    = 1'b0;
+        scenario_id = 0;
 
         run_scenario(1, "1. Iguais em fase (10ns/10ns)",   5.0,  5.0, 16'hA000);
         #2.5;
@@ -119,29 +71,108 @@ module tb_generator #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 2. DRIVER: converte transações do Generator para os barramentos do duv
+// 2. DRIVER: consome da fila VPI (id=0) e executa VALID/READY e rx_out nos pinos
 // -----------------------------------------------------------------------------
 module tb_driver #(
     parameter int DATA_W = 16
 )(
+    input  logic              clk_a,
+    input  logic              clk_b,
     input  logic              tx_rst_n,
-    input  logic              tx_in_valid,
-    input  logic [DATA_W-1:0] tx_in_data,
-    input  logic              tx_out_ready,
-    output logic              drv_ready,
+    input  valid_ready_s2m_t  valid_ready_in_s2m,
+    input  rx_out_m2s_t       rx_out_m2s,
+    output logic              drv_idle,
+    output logic              drv_consume_done,
     output logic              rst_n,
     output valid_ready_m2s_t  valid_ready_in_m2s,
     output rx_out_s2m_t       rx_out_s2m
 );
-    assign drv_ready         = 1'b1;
-    assign rst_n             = tx_rst_n;
-    assign valid_ready_in_m2s.valid      = tx_in_valid;
-    assign valid_ready_in_m2s.data       = tx_in_data;
-    assign rx_out_s2m.out_ready = tx_out_ready;
+    assign rst_n = tx_rst_n;
+
+    // Domínio clk_a: consome descritor de cenário da fila VPI e executa protocolo VALID/READY
+    int g, w, cur_gap;
+    int pop_base, pop_cnt, pop_gap1, pop_gap2, pop_split;
+    always begin
+        valid_ready_in_m2s = '0;
+        drv_idle           = 1'b0;
+        wait (tx_rst_n === 1'b1);
+        drv_idle = 1'b1;
+        while (tx_rst_n === 1'b1) begin
+            @(negedge clk_a);
+            if (!tx_rst_n) break;
+            if (!$q_empty(0)) begin
+                drv_idle = 1'b0;
+                $q_pop(0, pop_base, pop_cnt, pop_gap1, pop_gap2, pop_split);
+                for (w = 0; w < pop_cnt; w++) begin
+                    if (!tx_rst_n) break;
+                    cur_gap = (w < pop_split) ? pop_gap1 : pop_gap2;
+                    for (g = 0; g < cur_gap; g++) begin
+                        valid_ready_in_m2s.valid = 1'b0;
+                        @(posedge clk_a);
+                        if (!tx_rst_n) break;
+                        @(negedge clk_a);
+                    end
+                    if (!tx_rst_n) break;
+                    valid_ready_in_m2s.valid = 1'b1;
+                    valid_ready_in_m2s.data  = pop_base[DATA_W-1:0] + w[DATA_W-1:0];
+                    @(posedge clk_a);
+                    while (tx_rst_n && !valid_ready_in_s2m.ready) @(posedge clk_a);
+                    @(negedge clk_a);
+                    valid_ready_in_m2s.valid = 1'b0;
+                    valid_ready_in_m2s.data  = '0;
+                end
+                drv_idle = 1'b1;
+            end else begin
+                valid_ready_in_m2s.valid = 1'b0;
+                valid_ready_in_m2s.data  = '0;
+                drv_idle                 = 1'b1;
+                @(posedge clk_a);
+            end
+        end
+    end
+
+    // Domínio clk_b: aguarda pedido na fila VPI (id=3), espera rx_done e consome 16 palavras
+    int pop_consume, tmo;
+    always begin
+        rx_out_s2m       = '0;
+        drv_consume_done = 1'b0;
+        wait (tx_rst_n === 1'b1);
+        while (tx_rst_n === 1'b1) begin
+            @(posedge clk_b);
+            if (!tx_rst_n) break;
+            if (!$q_empty(3)) begin
+                $q_pop(3, pop_consume);
+                drv_consume_done = 1'b0;
+                tmo = 0;
+                while (tx_rst_n && !rx_out_m2s.rx_done && tmo < 2000) begin
+                    @(posedge clk_b);
+                    tmo++;
+                end
+                if (!rx_out_m2s.rx_done && tx_rst_n)
+                    $display("[TIMEOUT rx_done] em t=%0t", $time);
+
+                @(negedge clk_b);
+                rx_out_s2m.out_ready = 1'b1;
+                tmo = 0;
+                while (tx_rst_n && !rx_out_m2s.out_done && tmo < 200) begin
+                    @(posedge clk_b);
+                    tmo++;
+                end
+                if (!rx_out_m2s.out_done && tx_rst_n)
+                    $display("[TIMEOUT out_done] em t=%0t", $time);
+
+                @(negedge clk_b);
+                rx_out_s2m.out_ready = 1'b0;
+                drv_consume_done     = 1'b1;
+                @(posedge clk_b);
+                drv_consume_done     = 1'b0;
+            end
+        end
+    end
 endmodule
 
 // -----------------------------------------------------------------------------
-// 3. MONITOR: observa passivamente os barramentos nos dois domínios de clock
+// 3. MONITOR: observa passivamente os barramentos e enfileira nas filas VPI (1 e 2)
 // -----------------------------------------------------------------------------
 module tb_monitor #(
     parameter int DATA_W = 16
@@ -152,72 +183,71 @@ module tb_monitor #(
     input  valid_ready_m2s_t  valid_ready_in_m2s,
     input  valid_ready_s2m_t  valid_ready_in_s2m,
     input  rx_out_m2s_t       rx_out_m2s,
-    input  rx_out_s2m_t       rx_out_s2m,
-    output logic              mon_a_fire,
-    output logic              mon_a_rst_n,
-    output logic [DATA_W-1:0] mon_in_data,
-    output logic              mon_b_fire,
-    output logic              mon_b_rst_n,
-    output logic [DATA_W-1:0] mon_data_out
+    input  rx_out_s2m_t       rx_out_s2m
 );
-    always_ff @(posedge clk_a) begin
-        mon_a_rst_n <= rst_n;
-        mon_a_fire  <= rst_n && valid_ready_in_m2s.valid && valid_ready_in_s2m.ready;
-        mon_in_data <= valid_ready_in_m2s.data;
+    initial begin
+        $q_clear(1);
+        $q_clear(2);
     end
 
-    always_ff @(posedge clk_b) begin
-        mon_b_rst_n  <= rst_n;
-        mon_b_fire   <= rst_n && rx_out_m2s.out_valid && rx_out_s2m.out_ready;
-        mon_data_out <= rx_out_m2s.data_out;
+    always @(posedge clk_a) begin
+        $q_push(1, rst_n, (rst_n && valid_ready_in_m2s.valid && valid_ready_in_s2m.ready),
+                valid_ready_in_m2s.data);
+    end
+
+    always @(posedge clk_b) begin
+        $q_push(2, rst_n, (rst_n && rx_out_m2s.out_valid && rx_out_s2m.out_ready),
+                rx_out_m2s.data_out);
     end
 endmodule
 
 // -----------------------------------------------------------------------------
-// 4. CHECKER: compara dados capturados pelo Monitor com $golden_top
+// 4. CHECKER: consome das filas VPI (1 e 2) e compara com $golden_top
 // -----------------------------------------------------------------------------
 module tb_checker #(
     parameter int DATA_W = 16
 )(
     input  logic              clk_a,
-    input  logic              clk_b,
-    input  logic              mon_a_fire,
-    input  logic              mon_a_rst_n,
-    input  logic [DATA_W-1:0] mon_in_data,
-    input  logic              mon_b_fire,
-    input  logic              mon_b_rst_n,
-    input  logic [DATA_W-1:0] mon_data_out
+    input  logic              clk_b
 );
     int pass_count = 0;
     int fail_count = 0;
 
     int exp_data;
     int exp_ok;
+    int m_a_rst_n, m_a_fire, m_in_data;
+    int m_b_rst_n, m_b_fire, m_data_out;
 
     always @(posedge clk_a) begin
-        if (!mon_a_rst_n) begin
-            $golden_top(0, 0, 0, 0, exp_data, exp_ok);
-        end else if (mon_a_fire) begin
-            $golden_top(1, 1, mon_in_data, 0, exp_data, exp_ok);
-            if (!exp_ok) begin
-                fail_count++;
-                $display("[FAIL] t=%0t | Overflow na fila do modelo ouro", $time);
+        while (!$q_empty(1)) begin
+            $q_pop(1, m_a_rst_n, m_a_fire, m_in_data);
+            if (!m_a_rst_n[0]) begin
+                $golden_top(0, 0, 0, 0, exp_data, exp_ok);
+            end else if (m_a_fire[0]) begin
+                $golden_top(1, 1, m_in_data[DATA_W-1:0], 0, exp_data, exp_ok);
+                if (!exp_ok) begin
+                    fail_count++;
+                    $display("[FAIL] t=%0t | Overflow na fila do modelo ouro", $time);
+                end
             end
         end
     end
 
     always @(posedge clk_b) begin
-        if (mon_b_rst_n && mon_b_fire) begin
-            $golden_top(1, 0, 0, 1, exp_data, exp_ok);
-            if (!exp_ok) begin
-                fail_count++;
-                $display("[FAIL] t=%0t | Underflow na fila do modelo ouro", $time);
-            end else if (mon_data_out === exp_data[DATA_W-1:0]) begin
-                pass_count++;
-            end else begin
-                fail_count++;
-                $display("[DATA FAIL] t=%0t | duv=%h EXP=%h",
-                         $time, mon_data_out, exp_data[DATA_W-1:0]);
+        while (!$q_empty(2)) begin
+            $q_pop(2, m_b_rst_n, m_b_fire, m_data_out);
+            if (m_b_rst_n[0] && m_b_fire[0]) begin
+                $golden_top(1, 0, 0, 1, exp_data, exp_ok);
+                if (!exp_ok) begin
+                    fail_count++;
+                    $display("[FAIL] t=%0t | Underflow na fila do modelo ouro", $time);
+                end else if (m_data_out[DATA_W-1:0] === exp_data[DATA_W-1:0]) begin
+                    pass_count++;
+                end else begin
+                    fail_count++;
+                    $display("[DATA FAIL] t=%0t | duv=%h EXP=%h",
+                             $time, m_data_out[DATA_W-1:0], exp_data[DATA_W-1:0]);
+                end
             end
         end
     end
@@ -245,9 +275,8 @@ module tb_top;
 
     real hp_a, hp_b;
     int  scenario_id;
-    logic drv_ready, gen_done;
-    logic tx_rst_n, tx_in_valid, tx_out_ready;
-    logic [DATA_W-1:0] tx_in_data;
+    logic drv_idle, drv_consume_done, gen_done;
+    logic tx_rst_n, tx_consume;
 
     valid_ready_m2s_t valid_ready_in_m2s;
     valid_ready_s2m_t valid_ready_in_s2m;
@@ -271,24 +300,8 @@ module tb_top;
         forever #(hp_b) clk_b = ~clk_b;
     end
 
-    tb_generator #(.DATA_W(DATA_W)) u_generator (
-        .clk_a        (clk_a),
-        .clk_b        (clk_b),
-        .drv_ready    (drv_ready),
-        .in_ready     (valid_ready_in_s2m.ready),
-        .rx_done      (rx_out_m2s.rx_done),
-        .out_done     (rx_out_m2s.out_done),
-        .tx_rst_n     (tx_rst_n),
-        .tx_in_valid  (tx_in_valid),
-        .tx_in_data   (tx_in_data),
-        .tx_out_ready (tx_out_ready),
-        .hp_a         (hp_a),
-        .hp_b         (hp_b),
-        .scenario_id  (scenario_id),
-        .done         (gen_done)
-    );
-
-    tb_driver #(.DATA_W(DATA_W)) u_driver (.*);
+    tb_generator #(.DATA_W(DATA_W)) u_generator (.done(gen_done), .*);
+    tb_driver    #(.DATA_W(DATA_W)) u_driver    (.*);
 
     top #(
         .DATA_W(DATA_W),

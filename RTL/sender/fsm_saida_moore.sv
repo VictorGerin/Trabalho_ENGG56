@@ -9,7 +9,6 @@ module fsm_saida_moore #(
     output req_ack_m2s_t      req_ack_out_m2s,
     input  req_ack_s2m_t      req_ack_out_s2m_sync,
     input  logic [ADDR_W:0]   count,
-    input  logic [ADDR_W:0]   next_count,
     input  logic [DATA_W-1:0] bram_rd_data,
     output logic              dec,
     output logic              rd_en
