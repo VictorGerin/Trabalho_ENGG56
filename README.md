@@ -45,7 +45,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 | Estado Atual | Condição | Próximo Estado |
 |---|---|---|
-| `WR_ACCEPT` | `inc && (next_count == DEPTH)` | `WR_FULL` |
+| `WR_ACCEPT` | `valid_ready_in_m2s.valid && (next_count == DEPTH)` | `WR_FULL` |
 | `WR_ACCEPT` | Caso contrário | `WR_ACCEPT` |
 | `WR_FULL` | `next_count < DEPTH` | `WR_ACCEPT` |
 | `WR_FULL` | Caso contrário | `WR_FULL` |
