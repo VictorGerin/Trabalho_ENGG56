@@ -441,29 +441,19 @@ module tb_sender;
     tb_generator u_generator ();
     tb_driver  #(.DATA_W(DATA_W), .BLOCK(DEPTH)) u_driver  (.*);
 
-    valid_ready_m2s_t valid_ready_in_m2s;
-    valid_ready_s2m_t valid_ready_in_s2m;
-    req_ack_m2s_t     req_ack_out_m2s;
-    req_ack_s2m_t     req_ack_out_s2m;
-
-    assign valid_ready_in_m2s.valid = in_valid;
-    assign valid_ready_in_m2s.data  = in_data;
-    assign in_ready                 = valid_ready_in_s2m.ready;
-    assign out_req                  = req_ack_out_m2s.req;
-    assign out_data                 = req_ack_out_m2s.data;
-    assign req_ack_out_s2m.ack      = out_ack;
-
     sender #(
         .DATA_W(DATA_W),
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
     ) duv (
-        .clk                (clk),
-        .rst_n              (rst_n),
-        .valid_ready_in_m2s (valid_ready_in_m2s),
-        .valid_ready_in_s2m (valid_ready_in_s2m),
-        .req_ack_out_m2s    (req_ack_out_m2s),
-        .req_ack_out_s2m    (req_ack_out_s2m)
+        .clk      (clk),
+        .rst_n    (rst_n),
+        .in_valid (in_valid),
+        .data_in  (in_data),
+        .in_ready (in_ready),
+        .out_req  (out_req),
+        .out_data (out_data),
+        .out_ack  (out_ack)
     );
 
     tb_monitor #(.DATA_W(DATA_W), .BLOCK(DEPTH)) u_monitor (.*);

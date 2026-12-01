@@ -4,7 +4,7 @@ Sistema de comunicação assíncrona entre dois domínios de clock (`clk_a` e `c
 
 ---
 
-## 1. Arquitetura Geral (`RTL/top.sv` e `RTL/interfaces.sv`)
+## 1. Arquitetura Geral (`RTL/top.sv`)
 
 O módulo `top` integra o `sender` (`clk_a`) e o `receiver` (`clk_b`) através do barramento `REQ/ACK` e implementa a **Interface de Reset**.
 
@@ -49,19 +49,19 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 | Estado Atual | Condição | Próximo Estado |
 |---|---|---|
 | `WR_IDLE` (reset) | Incondicional | `WR_ACCEPT` |
-| `WR_ACCEPT` | `valid_ready_in_m2s.valid && (wr_total == DEPTH-1)` (16ª palavra) | `WR_DONE` |
+| `WR_ACCEPT` | `in_valid && (wr_total == DEPTH-1)` (16ª palavra) | `WR_DONE` |
 | `WR_ACCEPT` | Caso contrário | `WR_ACCEPT` |
 | `WR_DONE` | Incondicional (aguarda reset) | `WR_DONE` |
 
 **Tabela de Saídas (Moore)**
 
-| Estado | `valid_ready_in_s2m.ready` |
+| Estado | `in_ready` |
 |---|---|
 | `WR_IDLE` | `0` |
 | `WR_ACCEPT` | `1` |
 | `WR_DONE` | `0` |
 
-*(Sinais de controle: `inc = (state == WR_ACCEPT) && valid_ready_in_m2s.valid`, `wr_en = inc`; `wr_total` incrementa a cada `inc` e zera no reset.)*
+*(Sinais de controle: `inc = (state == WR_ACCEPT) && in_valid`, `wr_en = inc`; `wr_total` incrementa a cada `inc` e zera no reset.)*
 
 ---
 
@@ -73,21 +73,21 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 |---|---|---|
 | `RD_IDLE` | `count > 0` | `RD_REQ` |
 | `RD_IDLE` | `count == 0` | `RD_IDLE` |
-| `RD_REQ` | `dec` (`req_ack_out_s2m_sync.ack && count > 0`) | `RD_WAIT_ACK_LOW` |
+| `RD_REQ` | `dec` (`out_ack_sync && count > 0`) | `RD_WAIT_ACK_LOW` |
 | `RD_REQ` | `!dec` | `RD_REQ` |
-| `RD_WAIT_ACK_LOW` | `!req_ack_out_s2m_sync.ack && (count > 0)` | `RD_REQ` |
-| `RD_WAIT_ACK_LOW` | `!req_ack_out_s2m_sync.ack && (count == 0)` | `RD_IDLE` |
-| `RD_WAIT_ACK_LOW` | `req_ack_out_s2m_sync.ack` | `RD_WAIT_ACK_LOW` |
+| `RD_WAIT_ACK_LOW` | `!out_ack_sync && (count > 0)` | `RD_REQ` |
+| `RD_WAIT_ACK_LOW` | `!out_ack_sync && (count == 0)` | `RD_IDLE` |
+| `RD_WAIT_ACK_LOW` | `out_ack_sync` | `RD_WAIT_ACK_LOW` |
 
 **Tabela de Saídas (Moore)**
 
-| Estado | `req_ack_out_m2s.req` |
+| Estado | `out_req` |
 |---|---|
 | `RD_IDLE` | `0` |
 | `RD_REQ` | `1` |
 | `RD_WAIT_ACK_LOW` | `0` |
 
-*(Sinais de controle: `load_data` / `rd_en` carrega `out_data_reg <= bram_rd_data` na transição para `RD_REQ`; `dec` avança `rd_ptr` quando `req_ack_out_s2m_sync.ack && count > 0` em `RD_REQ`.)*
+*(Sinais de controle: `load_data` / `rd_en` carrega `out_data_reg <= bram_rd_data` na transição para `RD_REQ`; `dec` avança `rd_ptr` quando `out_ack_sync && count > 0` em `RD_REQ`.)*
 
 ---
 
@@ -99,17 +99,17 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 | Estado Atual | Condição | Próximo Estado |
 |---|---|---|
-| `RX_WAIT_REQ` | `req_ack_in_m2s_sync.req && (count < DEPTH)` | `RX_WRITE` |
+| `RX_WAIT_REQ` | `in_req_sync && (count < DEPTH)` | `RX_WRITE` |
 | `RX_WAIT_REQ` | Caso contrário | `RX_WAIT_REQ` |
 | `RX_WRITE` | Incondicional | `RX_ACK` |
-| `RX_ACK` | `!req_ack_in_m2s_sync.req && (count == DEPTH)` | `RX_DONE_ST` |
-| `RX_ACK` | `!req_ack_in_m2s_sync.req && (count < DEPTH)` | `RX_WAIT_REQ` |
-| `RX_ACK` | `req_ack_in_m2s_sync.req` | `RX_ACK` |
+| `RX_ACK` | `!in_req_sync && (count == DEPTH)` | `RX_DONE_ST` |
+| `RX_ACK` | `!in_req_sync && (count < DEPTH)` | `RX_WAIT_REQ` |
+| `RX_ACK` | `in_req_sync` | `RX_ACK` |
 | `RX_DONE_ST` | Incondicional (aguarda reset) | `RX_DONE_ST` |
 
 **Tabela de Saídas (Moore)**
 
-| Estado | `req_ack_in_s2m.ack` | `wr_en` | `rx_done` |
+| Estado | `in_ack` | `wr_en` | `rx_done` |
 |---|---|---|---|
 | `RX_WAIT_REQ` | `0` | `0` | `0` |
 | `RX_WRITE` | `0` | `1` | `0` |

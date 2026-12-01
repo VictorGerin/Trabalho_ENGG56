@@ -6,8 +6,9 @@ module fsm_saida_moore #(
 )(
     input  logic              clk,
     input  logic              rst_n,
-    output req_ack_m2s_t      req_ack_out_m2s,
-    input  req_ack_s2m_t      req_ack_out_s2m_sync,
+    output logic              out_req,
+    output logic [DATA_W-1:0] out_data,
+    input  logic              out_ack_sync,
     input  logic [ADDR_W:0]   count,
     input  logic [DATA_W-1:0] bram_rd_data,
     output logic              dec,
@@ -24,11 +25,11 @@ module fsm_saida_moore #(
     logic [DATA_W-1:0] out_data_reg;
 
     // Saída de Moore: depende apenas do estado atual
-    assign req_ack_out_m2s.req  = (state == RD_REQ);
-    assign req_ack_out_m2s.data = out_data_reg;
+    assign out_req  = (state == RD_REQ);
+    assign out_data = out_data_reg;
 
     // Palavra aceita quando em requisição ativa com ACK sincronizado e fila não vazia
-    assign dec   = (state == RD_REQ) && req_ack_out_s2m_sync.ack && (count > 5'd0);
+    assign dec   = (state == RD_REQ) && out_ack_sync && (count > 5'd0);
     assign rd_en = load_data;
 
     always_comb begin
@@ -50,7 +51,7 @@ module fsm_saida_moore #(
             end
 
             RD_WAIT_ACK_LOW: begin
-                if (!req_ack_out_s2m_sync.ack) begin
+                if (!out_ack_sync) begin
                     if (count > 5'd0) begin
                         next_state = RD_REQ;
                         load_data  = 1'b1;

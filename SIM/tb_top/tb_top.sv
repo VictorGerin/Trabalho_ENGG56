@@ -79,13 +79,15 @@ module tb_driver #(
     input  logic              clk_a,
     input  logic              clk_b,
     input  logic              tx_rst_n,
-    input  valid_ready_s2m_t  valid_ready_in_s2m,
-    input  rx_out_m2s_t       rx_out_m2s,
+    input  logic              in_ready,
+    input  logic              rx_done,
+    input  logic              out_done,
     output logic              drv_idle,
     output logic              drv_consume_done,
     output logic              rst_n,
-    output valid_ready_m2s_t  valid_ready_in_m2s,
-    output rx_out_s2m_t       rx_out_s2m
+    output logic              in_valid,
+    output logic [DATA_W-1:0] data_in,
+    output logic              out_ready
 );
     assign rst_n = tx_rst_n;
 
@@ -93,7 +95,8 @@ module tb_driver #(
     int g, w, cur_gap;
     int pop_base, pop_cnt, pop_gap1, pop_gap2, pop_split;
     always begin : drv_a_blk
-        valid_ready_in_m2s = '0;
+        in_valid = 1'b0;
+        data_in  = '0;
         drv_idle           = 1'b0;
         wait (tx_rst_n === 1'b1);
         drv_idle = 1'b1;
@@ -107,24 +110,24 @@ module tb_driver #(
                     if (!tx_rst_n) disable drv_a_blk;
                     cur_gap = (w < pop_split) ? pop_gap1 : pop_gap2;
                     for (g = 0; g < cur_gap; g++) begin
-                        valid_ready_in_m2s.valid = 1'b0;
+                        in_valid = 1'b0;
                         @(posedge clk_a);
                         if (!tx_rst_n) disable drv_a_blk;
                         @(negedge clk_a);
                     end
                     if (!tx_rst_n) disable drv_a_blk;
-                    valid_ready_in_m2s.valid = 1'b1;
-                    valid_ready_in_m2s.data  = pop_base[DATA_W-1:0] + w[DATA_W-1:0];
+                    in_valid = 1'b1;
+                    data_in  = pop_base[DATA_W-1:0] + w[DATA_W-1:0];
                     @(posedge clk_a);
-                    while (tx_rst_n && !valid_ready_in_s2m.ready) @(posedge clk_a);
+                    while (tx_rst_n && !in_ready) @(posedge clk_a);
                     @(negedge clk_a);
-                    valid_ready_in_m2s.valid = 1'b0;
-                    valid_ready_in_m2s.data  = '0;
+                    in_valid = 1'b0;
+                    data_in  = '0;
                 end
                 drv_idle = 1'b1;
             end else begin
-                valid_ready_in_m2s.valid = 1'b0;
-                valid_ready_in_m2s.data  = '0;
+                in_valid = 1'b0;
+                data_in  = '0;
                 drv_idle                 = 1'b1;
                 @(posedge clk_a);
             end
@@ -134,7 +137,7 @@ module tb_driver #(
     // Domínio clk_b: aguarda pedido na fila VPI (id=3), espera rx_done e consome 16 palavras
     int pop_consume, tmo;
     always begin : drv_b_blk
-        rx_out_s2m       = '0;
+        out_ready = 1'b0;
         drv_consume_done = 1'b0;
         wait (tx_rst_n === 1'b1);
         while (tx_rst_n === 1'b1) begin
@@ -144,25 +147,25 @@ module tb_driver #(
                 $q_pop(3, pop_consume);
                 drv_consume_done = 1'b0;
                 tmo = 0;
-                while (tx_rst_n && !rx_out_m2s.rx_done && tmo < 2000) begin
+                while (tx_rst_n && !rx_done && tmo < 2000) begin
                     @(posedge clk_b);
                     tmo++;
                 end
-                if (!rx_out_m2s.rx_done && tx_rst_n)
+                if (!rx_done && tx_rst_n)
                     $display("[TIMEOUT rx_done] em t=%0t", $time);
 
                 @(negedge clk_b);
-                rx_out_s2m.out_ready = 1'b1;
+                out_ready = 1'b1;
                 tmo = 0;
-                while (tx_rst_n && !rx_out_m2s.out_done && tmo < 200) begin
+                while (tx_rst_n && !out_done && tmo < 200) begin
                     @(posedge clk_b);
                     tmo++;
                 end
-                if (!rx_out_m2s.out_done && tx_rst_n)
+                if (!out_done && tx_rst_n)
                     $display("[TIMEOUT out_done] em t=%0t", $time);
 
                 @(negedge clk_b);
-                rx_out_s2m.out_ready = 1'b0;
+                out_ready = 1'b0;
                 drv_consume_done     = 1'b1;
                 @(posedge clk_b);
                 drv_consume_done     = 1'b0;
@@ -180,10 +183,12 @@ module tb_monitor #(
     input  logic              clk_a,
     input  logic              clk_b,
     input  logic              rst_n,
-    input  valid_ready_m2s_t  valid_ready_in_m2s,
-    input  valid_ready_s2m_t  valid_ready_in_s2m,
-    input  rx_out_m2s_t       rx_out_m2s,
-    input  rx_out_s2m_t       rx_out_s2m
+    input  logic              in_valid,
+    input  logic [DATA_W-1:0] data_in,
+    input  logic              in_ready,
+    input  logic              out_valid,
+    input  logic              out_ready,
+    input  logic [DATA_W-1:0] data_out
 );
     initial begin
         $q_clear(1);
@@ -191,13 +196,13 @@ module tb_monitor #(
     end
 
     always @(posedge clk_a) begin
-        $q_push(1, rst_n, (rst_n && valid_ready_in_m2s.valid && valid_ready_in_s2m.ready),
-                valid_ready_in_m2s.data);
+        $q_push(1, rst_n, (rst_n && in_valid && in_ready),
+                data_in);
     end
 
     always @(posedge clk_b) begin
-        $q_push(2, rst_n, (rst_n && rx_out_m2s.out_valid && rx_out_s2m.out_ready),
-                rx_out_m2s.data_out);
+        $q_push(2, rst_n, (rst_n && out_valid && out_ready),
+                data_out);
     end
 endmodule
 
@@ -278,12 +283,14 @@ module tb_top;
     logic drv_idle, drv_consume_done, gen_done;
     logic tx_rst_n, tx_consume;
 
-    valid_ready_m2s_t valid_ready_in_m2s;
-    valid_ready_s2m_t valid_ready_in_s2m;
-    req_ack_m2s_t     req_ack_link_m2s;
-    req_ack_s2m_t     req_ack_link_s2m;
-    rx_out_m2s_t      rx_out_m2s;
-    rx_out_s2m_t      rx_out_s2m;
+    logic              in_valid;
+    logic [DATA_W-1:0] data_in;
+    logic              in_ready;
+    logic              rx_done;
+    logic [DATA_W-1:0] data_out;
+    logic              out_valid;
+    logic              out_ready;
+    logic              out_done;
 
     logic              mon_a_fire, mon_a_rst_n;
     logic [DATA_W-1:0] mon_in_data;
@@ -311,14 +318,14 @@ module tb_top;
         .CLK_A     (clk_a),
         .CLK_B     (clk_b),
         .RST_N     (rst_n),
-        .DATA_IN   (valid_ready_in_m2s.data),
-        .IN_VALID  (valid_ready_in_m2s.valid),
-        .IN_READY  (valid_ready_in_s2m.ready),
-        .RX_DONE   (rx_out_m2s.rx_done),
-        .DATA_OUT  (rx_out_m2s.data_out),
-        .OUT_VALID (rx_out_m2s.out_valid),
-        .OUT_READY (rx_out_s2m.out_ready),
-        .OUT_DONE  (rx_out_m2s.out_done)
+        .DATA_IN   (data_in),
+        .IN_VALID  (in_valid),
+        .IN_READY  (in_ready),
+        .RX_DONE   (rx_done),
+        .DATA_OUT  (data_out),
+        .OUT_VALID (out_valid),
+        .OUT_READY (out_ready),
+        .OUT_DONE  (out_done)
     );
 
     tb_monitor #(.DATA_W(DATA_W)) u_monitor (.*);

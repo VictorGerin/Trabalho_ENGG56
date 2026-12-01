@@ -5,16 +5,18 @@ module sender #(
     parameter int DEPTH  = 16,
     parameter int ADDR_W = 4
 )(
-    input  logic             clk,
-    input  logic             rst_n,
+    input  logic              clk,
+    input  logic              rst_n,
 
-    // Barramento de entrada (VALID / READY)
-    input  valid_ready_m2s_t valid_ready_in_m2s,
-    output valid_ready_s2m_t valid_ready_in_s2m,
+    // Entrada (VALID / READY)
+    input  logic              in_valid,
+    input  logic [DATA_W-1:0] data_in,
+    output logic              in_ready,
 
-    // Barramento de saída (REQ / ACK)
-    output req_ack_m2s_t     req_ack_out_m2s,
-    input  req_ack_s2m_t     req_ack_out_s2m
+    // Saída (REQ / ACK)
+    output logic              out_req,
+    output logic [DATA_W-1:0] out_data,
+    input  logic              out_ack
 );
     // Memória BRAM interna (16 palavras de 16 bits)
     logic [DATA_W-1:0] bram [0:DEPTH-1];
@@ -29,17 +31,17 @@ module sender #(
     logic              rd_en;
     logic [ADDR_W:0]   next_count;
 
-    // Sincronizador de 2 estágios para req_ack_out_s2m.ack
+    // Sincronizador de 2 estágios para out_ack
     logic              out_ack_ff1;
-    req_ack_s2m_t      req_ack_out_s2m_sync;
+    logic              out_ack_sync;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            out_ack_ff1      <= 1'b0;
-            req_ack_out_s2m_sync.ack <= 1'b0;
+            out_ack_ff1  <= 1'b0;
+            out_ack_sync <= 1'b0;
         end else begin
-            out_ack_ff1      <= req_ack_out_s2m.ack;
-            req_ack_out_s2m_sync.ack <= out_ack_ff1;
+            out_ack_ff1  <= out_ack;
+            out_ack_sync <= out_ack_ff1;
         end
     end
 
@@ -62,12 +64,12 @@ module sender #(
     fsm_entrada_moore #(
         .ADDR_W(ADDR_W)
     ) u_fsm_in (
-        .clk        (clk),
-        .rst_n      (rst_n),
-        .valid_ready_in_m2s     (valid_ready_in_m2s),
-        .valid_ready_in_s2m     (valid_ready_in_s2m),
-        .inc        (inc),
-        .wr_en      (wr_en)
+        .clk      (clk),
+        .rst_n    (rst_n),
+        .in_valid (in_valid),
+        .in_ready (in_ready),
+        .inc      (inc),
+        .wr_en    (wr_en)
     );
 
     fsm_saida_moore #(
@@ -76,8 +78,9 @@ module sender #(
     ) u_fsm_out (
         .clk          (clk),
         .rst_n        (rst_n),
-        .req_ack_out_m2s      (req_ack_out_m2s),
-        .req_ack_out_s2m_sync (req_ack_out_s2m_sync),
+        .out_req      (out_req),
+        .out_data     (out_data),
+        .out_ack_sync (out_ack_sync),
         .count        (count),
         .bram_rd_data (bram_rd_data),
         .dec          (dec),
@@ -93,7 +96,7 @@ module sender #(
             count <= next_count;
 
             if (wr_en) begin
-                bram[wr_ptr] <= valid_ready_in_m2s.data;
+                bram[wr_ptr] <= data_in;
                 wr_ptr       <= wr_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
             end
 

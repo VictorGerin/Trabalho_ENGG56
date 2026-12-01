@@ -33,8 +33,8 @@ module tb_driver #(
 )(
     input  logic              clk,
     output logic              rst_n,
-    output valid_ready_m2s_t  m2s,
-    input  valid_ready_s2m_t  s2m,
+    output logic              in_valid,
+    input  logic              in_ready,
     output logic              done,
     output int                tx_total,
     output int                tx_aborted
@@ -45,7 +45,7 @@ module tb_driver #(
 
     task automatic apply_reset(input int len, input int hold_valid);
         @(negedge clk);
-        m2s.valid = hold_valid ? 1'b1 : 1'b0;
+        in_valid = hold_valid ? 1'b1 : 1'b0;
         rst_n     = 1'b0;
         if (len == 0) begin
             #1;
@@ -58,7 +58,7 @@ module tb_driver #(
 
     initial begin
         rst_n      = 1'b0;
-        m2s        = '0;
+        in_valid   = 1'b0;
         done       = 1'b0;
         tx_total   = 0;
         tx_aborted = 0;
@@ -72,7 +72,7 @@ module tb_driver #(
 
                 if (id == -1) begin
                     @(negedge clk);
-                    m2s.valid = 1'b0;
+                    in_valid = 1'b0;
                     repeat (4) @(negedge clk);
                     done = 1'b1;
                     disable drv_loop;
@@ -89,15 +89,14 @@ module tb_driver #(
                     if (gmax > 0) begin
                         gap = $rnd_range(0, gmin, gmax);
                         if (gap > 0) begin
-                            m2s.valid = 1'b0;
+                            in_valid = 1'b0;
                             repeat (gap) @(negedge clk);
                         end
                     end
 
-                    m2s.valid  = 1'b1;
-                    m2s.data   = 16'(id * 256 + w);
+                    in_valid  = 1'b1;
 
-                    accepted = s2m.ready;
+                    accepted = in_ready;
                     @(posedge clk);
                     if (accepted) accepted_cnt++;
 
@@ -110,7 +109,7 @@ module tb_driver #(
                     end
                 end
 
-                m2s.valid = 1'b0;
+                in_valid = 1'b0;
                 if (post > 0) repeat (post) @(negedge clk);
             end
         end
@@ -123,20 +122,20 @@ module tb_monitor #(
 )(
     input logic              clk,
     input logic              rst_n,
-    input valid_ready_m2s_t  m2s,
-    input valid_ready_s2m_t  s2m,
+    input logic              in_valid,
+    input logic              in_ready,
     input logic              inc,
     input logic              wr_en
 );
     always @(posedge clk) begin
-        $q_push(1, int'(rst_n), int'(m2s.valid),
-                   int'(s2m.ready), int'(inc), int'(wr_en));
+        $q_push(1, int'(rst_n), int'(in_valid),
+                   int'(in_ready), int'(inc), int'(wr_en));
     end
 
     always @(negedge rst_n) begin
         #0.1;
-        $q_push(1, 0, int'(m2s.valid),
-                   int'(s2m.ready), int'(inc), int'(wr_en));
+        $q_push(1, 0, int'(in_valid),
+                   int'(in_ready), int'(inc), int'(wr_en));
     end
 endmodule
 
@@ -199,8 +198,8 @@ module tb_fsm_entrada_moore;
     always #5 clk = ~clk;
 
     logic              rst_n;
-    valid_ready_m2s_t  m2s;
-    valid_ready_s2m_t  s2m;
+    logic              in_valid;
+    logic              in_ready;
     logic              inc, wr_en;
     logic              drv_done, chk_done;
     int                tx_total, tx_aborted, pass_cnt, fail_cnt;
@@ -208,19 +207,19 @@ module tb_fsm_entrada_moore;
     tb_generator u_gen();
 
     tb_driver #(.ADDR_W(ADDR_W)) u_drv (
-        .clk(clk), .rst_n(rst_n), .m2s(m2s), .s2m(s2m),
+        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(in_ready),
         .done(drv_done),
         .tx_total(tx_total), .tx_aborted(tx_aborted)
     );
 
     fsm_entrada_moore #(.ADDR_W(ADDR_W)) dut (
         .clk(clk), .rst_n(rst_n),
-        .valid_ready_in_m2s(m2s), .valid_ready_in_s2m(s2m),
+        .in_valid(in_valid), .in_ready(in_ready),
         .inc(inc), .wr_en(wr_en)
     );
 
     tb_monitor #(.ADDR_W(ADDR_W)) u_mon (
-        .clk(clk), .rst_n(rst_n), .m2s(m2s), .s2m(s2m),
+        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(in_ready),
         .inc(inc), .wr_en(wr_en)
     );
 

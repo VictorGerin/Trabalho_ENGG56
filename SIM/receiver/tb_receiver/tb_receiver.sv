@@ -41,8 +41,9 @@ module tb_driver #(
     input  logic              rx_done,
     input  logic              out_done,
     output logic              drv_idle,
-    output req_ack_m2s_t      req_ack_in_m2s,
-    output rx_out_s2m_t       rx_out_s2m
+    output logic              in_req,
+    output logic [DATA_W-1:0] in_data,
+    output logic              out_ready
 );
     typedef enum logic [1:0] {
         DRV_IDLE     = 2'd0,
@@ -61,8 +62,9 @@ module tb_driver #(
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state                <= DRV_IDLE;
-            req_ack_in_m2s       <= '0;
-            rx_out_s2m.out_ready <= 1'b0;
+            in_req               <= 1'b0;
+            in_data              <= '0;
+            out_ready            <= 1'b0;
             rem_cnt              <= 0;
             consume_en           <= 1'b0;
             cur_base             <= '0;
@@ -71,8 +73,8 @@ module tb_driver #(
             case (state)
                 DRV_IDLE: begin
                     if (rem_cnt > 0) begin
-                        req_ack_in_m2s.req  <= 1'b1;
-                        req_ack_in_m2s.data <= cur_base;
+                        in_req  <= 1'b1;
+                        in_data <= cur_base;
                         cur_base            <= cur_base + 1'b1;
                         rem_cnt             <= rem_cnt - 1;
                         state               <= DRV_WAIT_ACK;
@@ -80,8 +82,8 @@ module tb_driver #(
                         $q_pop(0, pop_base, pop_cnt, pop_consume);
                         consume_en <= pop_consume[0];
                         if (pop_cnt > 0) begin
-                            req_ack_in_m2s.req  <= 1'b1;
-                            req_ack_in_m2s.data <= pop_base[DATA_W-1:0];
+                            in_req  <= 1'b1;
+                            in_data <= pop_base[DATA_W-1:0];
                             cur_base            <= pop_base[DATA_W-1:0] + 1'b1;
                             rem_cnt             <= pop_cnt - 1;
                             state               <= DRV_WAIT_ACK;
@@ -90,7 +92,7 @@ module tb_driver #(
                 end
                 DRV_WAIT_ACK: begin
                     if (in_ack) begin
-                        req_ack_in_m2s.req <= 1'b0;
+                        in_req <= 1'b0;
                         state              <= DRV_WAIT_LOW;
                     end
                 end
@@ -104,9 +106,9 @@ module tb_driver #(
 
             // Protocolo de consumo na saída
             if (consume_en && rx_done && !out_done) begin
-                rx_out_s2m.out_ready <= 1'b1;
+                out_ready <= 1'b1;
             end else if (out_done || !consume_en) begin
-                rx_out_s2m.out_ready <= 1'b0;
+                out_ready <= 1'b0;
             end
         end
     end
@@ -120,16 +122,18 @@ module tb_monitor #(
 )(
     input  logic              clk,
     input  logic              rst_n,
-    input  req_ack_m2s_t      req_ack_in_m2s,
-    input  req_ack_s2m_t      req_ack_in_s2m,
-    input  rx_out_m2s_t       rx_out_m2s,
-    input  rx_out_s2m_t       rx_out_s2m
+    input  logic              in_req,
+    input  logic [DATA_W-1:0] in_data,
+    input  logic              in_ack,
+    input  logic              out_valid,
+    input  logic              out_ready,
+    input  logic [DATA_W-1:0] data_out
 );
     initial $q_clear(1);
 
     always @(posedge clk) begin
-        $q_push(1, rst_n, req_ack_in_s2m.ack, req_ack_in_m2s.data,
-                rx_out_m2s.out_valid, rx_out_s2m.out_ready, rx_out_m2s.data_out);
+        $q_push(1, rst_n, in_ack, in_data,
+                out_valid, out_ready, data_out);
     end
 endmodule
 
@@ -198,10 +202,14 @@ module tb_receiver;
     logic              tx_consume;
     logic              gen_done;
 
-    req_ack_m2s_t      req_ack_in_m2s;
-    req_ack_s2m_t      req_ack_in_s2m;
-    rx_out_m2s_t       rx_out_m2s;
-    rx_out_s2m_t       rx_out_s2m;
+    logic              in_req;
+    logic [DATA_W-1:0] in_data;
+    logic              in_ack;
+    logic              rx_done;
+    logic [DATA_W-1:0] data_out;
+    logic              out_valid;
+    logic              out_ready;
+    logic              out_done;
 
     logic              mon_valid;
     logic              mon_rst_n;
@@ -218,19 +226,20 @@ module tb_receiver;
         .clk        (clk),
         .rst_n      (rst_n),
         .drv_idle   (drv_idle),
-        .out_done   (rx_out_m2s.out_done),
+        .out_done   (out_done),
         .done       (gen_done)
     );
 
     tb_driver #(.DATA_W(DATA_W)) u_driver (
         .clk            (clk),
         .rst_n          (rst_n),
-        .in_ack         (req_ack_in_s2m.ack),
-        .rx_done        (rx_out_m2s.rx_done),
-        .out_done       (rx_out_m2s.out_done),
+        .in_ack         (in_ack),
+        .rx_done        (rx_done),
+        .out_done       (out_done),
         .drv_idle       (drv_idle),
-        .req_ack_in_m2s (req_ack_in_m2s),
-        .rx_out_s2m     (rx_out_s2m)
+        .in_req         (in_req),
+        .in_data        (in_data),
+        .out_ready      (out_ready)
     );
 
     receiver #(

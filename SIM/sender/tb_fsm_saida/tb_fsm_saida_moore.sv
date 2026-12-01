@@ -34,8 +34,9 @@ module tb_driver #(
 )(
     input  logic              clk,
     output logic              rst_n,
-    input  req_ack_m2s_t      m2s,
-    output req_ack_s2m_t      s2m,
+    input  logic              out_req,
+    input  logic [DATA_W-1:0] out_data,
+    output logic              out_ack_sync,
     output logic [ADDR_W:0]   count,
     output logic [DATA_W-1:0] bram_rd_data,
     input  logic              dec,
@@ -50,7 +51,7 @@ module tb_driver #(
 
     task automatic apply_reset(input int len);
         @(negedge clk);
-        s2m.ack = 1'b0;
+        out_ack_sync = 1'b0;
         count   = '0;
         rst_n   = 1'b0;
         if (len == 0) begin
@@ -64,7 +65,7 @@ module tb_driver #(
 
     initial begin
         rst_n        = 1'b0;
-        s2m          = '0;
+        out_ack_sync = 1'b0;
         count        = '0;
         bram_rd_data = '0;
         done         = 1'b0;
@@ -80,7 +81,7 @@ module tb_driver #(
 
                 if (id == -1) begin
                     @(negedge clk);
-                    s2m.ack = 1'b0;
+                    out_ack_sync = 1'b0;
                     count   = '0;
                     repeat (4) @(negedge clk);
                     done = 1'b1;
@@ -94,9 +95,9 @@ module tb_driver #(
                 // ACK falso em RD_IDLE com count=0
                 if (spur > 0) begin
                     @(negedge clk);
-                    s2m.ack = 1'b1;
+                    out_ack_sync = 1'b1;
                     repeat (spur) @(negedge clk);
-                    s2m.ack = 1'b0;
+                    out_ack_sync = 1'b0;
                     @(negedge clk);
                 end
 
@@ -116,7 +117,7 @@ module tb_driver #(
                         do begin
                             @(negedge clk);
                             waited++;
-                        end while (!m2s.req && waited < 50);
+                        end while (!out_req && waited < 50);
 
                         // Apos REQ subir, a palavra atual ja foi carregada; prepara proxima
                         rd_idx++;
@@ -134,7 +135,7 @@ module tb_driver #(
                         if (d_rise > 0) repeat (d_rise) @(negedge clk);
 
                         // Fase 2: sobe ACK; na proxima borda de subida, dec=1
-                        s2m.ack = 1'b1;
+                        out_ack_sync = 1'b1;
                         @(posedge clk);
                         @(negedge clk);
                         if (count > 0) count = count - 1'b1;
@@ -151,7 +152,7 @@ module tb_driver #(
                         if (d_fall > 0) repeat (d_fall) @(negedge clk);
 
                         // Fase 4: baixa ACK
-                        s2m.ack = 1'b0;
+                        out_ack_sync = 1'b0;
                     end
                 end
 
@@ -168,22 +169,23 @@ module tb_monitor #(
 )(
     input logic              clk,
     input logic              rst_n,
-    input req_ack_m2s_t      m2s,
-    input req_ack_s2m_t      s2m,
+    input logic              out_req,
+    input logic [DATA_W-1:0] out_data,
+    input logic              out_ack_sync,
     input logic [ADDR_W:0]   count,
     input logic [DATA_W-1:0] bram_rd_data,
     input logic              dec,
     input logic              rd_en
 );
     always @(posedge clk) begin
-        $q_push(1, int'(rst_n), int'(s2m.ack), int'(count), int'(bram_rd_data),
-                   int'(m2s.req), int'(dec), int'(rd_en), int'(m2s.data));
+        $q_push(1, int'(rst_n), int'(out_ack_sync), int'(count), int'(bram_rd_data),
+                   int'(out_req), int'(dec), int'(rd_en), int'(out_data));
     end
 
     always @(negedge rst_n) begin
         #0.1;
-        $q_push(1, 0, int'(s2m.ack), int'(count), int'(bram_rd_data),
-                   int'(m2s.req), int'(dec), int'(rd_en), int'(m2s.data));
+        $q_push(1, 0, int'(out_ack_sync), int'(count), int'(bram_rd_data),
+                   int'(out_req), int'(dec), int'(rd_en), int'(out_data));
     end
 endmodule
 
@@ -241,8 +243,9 @@ module tb_fsm_saida_moore;
     always #5 clk = ~clk;
 
     logic              rst_n;
-    req_ack_m2s_t      m2s;
-    req_ack_s2m_t      s2m;
+    logic              out_req;
+    logic [DATA_W-1:0] out_data;
+    logic              out_ack_sync;
     logic [ADDR_W:0]   count;
     logic [DATA_W-1:0] bram_rd_data;
     logic              dec, rd_en;
@@ -252,7 +255,7 @@ module tb_fsm_saida_moore;
     tb_generator u_gen();
 
     tb_driver #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_drv (
-        .clk(clk), .rst_n(rst_n), .m2s(m2s), .s2m(s2m),
+        .clk(clk), .rst_n(rst_n), .out_req(out_req), .out_data(out_data), .out_ack_sync(out_ack_sync),
         .count(count), .bram_rd_data(bram_rd_data),
         .dec(dec), .rd_en(rd_en), .done(drv_done),
         .tx_total(tx_total), .tx_aborted(tx_aborted)
@@ -260,13 +263,13 @@ module tb_fsm_saida_moore;
 
     fsm_saida_moore #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) dut (
         .clk(clk), .rst_n(rst_n),
-        .req_ack_out_m2s(m2s), .req_ack_out_s2m_sync(s2m),
+        .out_req(out_req), .out_data(out_data), .out_ack_sync(out_ack_sync),
         .count(count), .bram_rd_data(bram_rd_data),
         .dec(dec), .rd_en(rd_en)
     );
 
     tb_monitor #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_mon (
-        .clk(clk), .rst_n(rst_n), .m2s(m2s), .s2m(s2m),
+        .clk(clk), .rst_n(rst_n), .out_req(out_req), .out_data(out_data), .out_ack_sync(out_ack_sync),
         .count(count), .bram_rd_data(bram_rd_data),
         .dec(dec), .rd_en(rd_en)
     );

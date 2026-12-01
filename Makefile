@@ -21,7 +21,7 @@ SIM/sender/tb_fsm_entrada/golden_entrada.vpi: SIM/sender/tb_fsm_entrada/golden_e
 SIM/sender/tb_fsm_entrada/gen_fsm_entrada.vpi: SIM/sender/tb_fsm_entrada/gen_fsm_entrada.c SIM/common/vpi_rng.h
 	cd SIM/sender/tb_fsm_entrada && $(IVERILOG_VPI) gen_fsm_entrada.c
 
-SIM/sender/tb_fsm_entrada/tb_fsm_entrada_moore.vvp: RTL/interfaces.sv RTL/sender/fsm_entrada_moore.sv SIM/sender/tb_fsm_entrada/tb_fsm_entrada_moore.sv
+SIM/sender/tb_fsm_entrada/tb_fsm_entrada_moore.vvp: RTL/sender/fsm_entrada_moore.sv SIM/sender/tb_fsm_entrada/tb_fsm_entrada_moore.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
 run_entrada: SIM/common/vpi_queue.vpi SIM/common/vpi_helper.vpi SIM/sender/tb_fsm_entrada/golden_entrada.vpi SIM/sender/tb_fsm_entrada/gen_fsm_entrada.vpi SIM/sender/tb_fsm_entrada/tb_fsm_entrada_moore.vvp
@@ -34,7 +34,7 @@ SIM/sender/tb_fsm_saida/golden_saida.vpi: SIM/sender/tb_fsm_saida/golden_saida.c
 SIM/sender/tb_fsm_saida/gen_fsm_saida.vpi: SIM/sender/tb_fsm_saida/gen_fsm_saida.c SIM/common/vpi_rng.h
 	cd SIM/sender/tb_fsm_saida && $(IVERILOG_VPI) gen_fsm_saida.c
 
-SIM/sender/tb_fsm_saida/tb_fsm_saida_moore.vvp: RTL/interfaces.sv RTL/sender/fsm_saida_moore.sv SIM/sender/tb_fsm_saida/tb_fsm_saida_moore.sv
+SIM/sender/tb_fsm_saida/tb_fsm_saida_moore.vvp: RTL/sender/fsm_saida_moore.sv SIM/sender/tb_fsm_saida/tb_fsm_saida_moore.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
 run_saida: SIM/common/vpi_queue.vpi SIM/common/vpi_helper.vpi SIM/sender/tb_fsm_saida/golden_saida.vpi SIM/sender/tb_fsm_saida/gen_fsm_saida.vpi SIM/sender/tb_fsm_saida/tb_fsm_saida_moore.vvp
@@ -47,7 +47,7 @@ SIM/sender/tb_sender/golden_sender.vpi: SIM/sender/tb_sender/golden_sender.c
 SIM/sender/tb_sender/gen_sender.vpi: SIM/sender/tb_sender/gen_sender.c SIM/common/vpi_rng.h
 	cd SIM/sender/tb_sender && $(IVERILOG_VPI) gen_sender.c
 
-SIM/sender/tb_sender/tb_sender.vvp: RTL/interfaces.sv RTL/sender/fsm_entrada_moore.sv RTL/sender/fsm_saida_moore.sv RTL/sender/sender.sv SIM/sender/tb_sender/tb_sender.sv
+SIM/sender/tb_sender/tb_sender.vvp: RTL/sender/fsm_entrada_moore.sv RTL/sender/fsm_saida_moore.sv RTL/sender/sender.sv SIM/sender/tb_sender/tb_sender.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
 # Opcoes: make run_sender PLUSARGS="+NRAND=500 +SEED=42"
@@ -58,7 +58,7 @@ run_sender: SIM/common/vpi_queue.vpi SIM/common/vpi_helper.vpi SIM/sender/tb_sen
 SIM/tb_top/golden_top.vpi: SIM/tb_top/golden_top.c
 	cd SIM/tb_top && $(IVERILOG_VPI) golden_top.c
 
-SIM/tb_top/tb_top.vvp: RTL/interfaces.sv RTL/sender/fsm_entrada_moore.sv RTL/sender/fsm_saida_moore.sv RTL/sender/sender.sv RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.sv RTL/top.sv SIM/tb_top/tb_top.sv
+SIM/tb_top/tb_top.vvp: RTL/sender/fsm_entrada_moore.sv RTL/sender/fsm_saida_moore.sv RTL/sender/sender.sv RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.sv RTL/top.sv SIM/tb_top/tb_top.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
 run_top: SIM/common/vpi_queue.vpi SIM/tb_top/golden_top.vpi SIM/tb_top/tb_top.vvp
@@ -68,7 +68,7 @@ run_top: SIM/common/vpi_queue.vpi SIM/tb_top/golden_top.vpi SIM/tb_top/tb_top.vv
 SIM/receiver/tb_fsm_rx_entrada/golden_rx_entrada.vpi: SIM/receiver/tb_fsm_rx_entrada/golden_rx_entrada.c
 	cd SIM/receiver/tb_fsm_rx_entrada && $(IVERILOG_VPI) golden_rx_entrada.c
 
-SIM/receiver/tb_fsm_rx_entrada/tb_fsm_rx_entrada_moore.vvp: RTL/interfaces.sv RTL/receiver/fsm_rx_entrada_moore.sv SIM/receiver/tb_fsm_rx_entrada/tb_fsm_rx_entrada_moore.sv
+SIM/receiver/tb_fsm_rx_entrada/tb_fsm_rx_entrada_moore.vvp: RTL/receiver/fsm_rx_entrada_moore.sv SIM/receiver/tb_fsm_rx_entrada/tb_fsm_rx_entrada_moore.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
 run_rx_entrada: SIM/receiver/tb_fsm_rx_entrada/golden_rx_entrada.vpi SIM/receiver/tb_fsm_rx_entrada/tb_fsm_rx_entrada_moore.vvp
@@ -78,7 +78,7 @@ run_rx_entrada: SIM/receiver/tb_fsm_rx_entrada/golden_rx_entrada.vpi SIM/receive
 SIM/receiver/tb_fsm_rx_saida/golden_rx_saida.vpi: SIM/receiver/tb_fsm_rx_saida/golden_rx_saida.c
 	cd SIM/receiver/tb_fsm_rx_saida && $(IVERILOG_VPI) golden_rx_saida.c
 
-SIM/receiver/tb_fsm_rx_saida/tb_fsm_rx_saida_moore.vvp: RTL/interfaces.sv RTL/receiver/fsm_rx_saida_moore.sv SIM/receiver/tb_fsm_rx_saida/tb_fsm_rx_saida_moore.sv
+SIM/receiver/tb_fsm_rx_saida/tb_fsm_rx_saida_moore.vvp: RTL/receiver/fsm_rx_saida_moore.sv SIM/receiver/tb_fsm_rx_saida/tb_fsm_rx_saida_moore.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
 run_rx_saida: SIM/receiver/tb_fsm_rx_saida/golden_rx_saida.vpi SIM/receiver/tb_fsm_rx_saida/tb_fsm_rx_saida_moore.vvp
@@ -88,7 +88,7 @@ run_rx_saida: SIM/receiver/tb_fsm_rx_saida/golden_rx_saida.vpi SIM/receiver/tb_f
 SIM/receiver/tb_receiver/golden_receiver.vpi: SIM/receiver/tb_receiver/golden_receiver.c
 	cd SIM/receiver/tb_receiver && $(IVERILOG_VPI) golden_receiver.c
 
-SIM/receiver/tb_receiver/tb_receiver.vvp: RTL/interfaces.sv RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.sv SIM/receiver/tb_receiver/tb_receiver.sv
+SIM/receiver/tb_receiver/tb_receiver.vvp: RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.sv SIM/receiver/tb_receiver/tb_receiver.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
 run_receiver: SIM/common/vpi_queue.vpi SIM/receiver/tb_receiver/golden_receiver.vpi SIM/receiver/tb_receiver/tb_receiver.vvp

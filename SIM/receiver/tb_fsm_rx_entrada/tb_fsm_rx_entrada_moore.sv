@@ -59,17 +59,17 @@ module tb_driver #(
     input  logic              tx_in_req,
     input  logic [ADDR_W:0]   tx_count,
     output logic              drv_ready,
-    output req_ack_m2s_t      req_ack_in_m2s_sync,
+    output logic              in_req_sync,
     output logic [ADDR_W:0]   count
 );
     assign drv_ready = rst_n;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            req_ack_in_m2s_sync <= '0;
+            in_req_sync <= 1'b0;
             count       <= '0;
         end else if (tx_valid) begin
-            req_ack_in_m2s_sync.req <= tx_in_req;
+            in_req_sync <= tx_in_req;
             count           <= tx_count;
         end
     end
@@ -83,8 +83,8 @@ module tb_monitor #(
 )(
     input  logic              clk,
     input  logic              rst_n,
-    input  req_ack_m2s_t      req_ack_in_m2s_sync,
-    input  req_ack_s2m_t      req_ack_in_s2m,
+    input  logic              in_req_sync,
+    input  logic              in_ack,
     input  logic [ADDR_W:0]   count,
     input  logic              wr_en,
     input  logic              rx_done,
@@ -99,9 +99,9 @@ module tb_monitor #(
     always_ff @(posedge clk) begin
         mon_valid    <= 1'b1;
         mon_rst_n    <= rst_n;
-        mon_in_req   <= req_ack_in_m2s_sync.req;
+        mon_in_req   <= in_req_sync;
         mon_count    <= count;
-        mon_in_ack   <= req_ack_in_s2m.ack;
+        mon_in_ack   <= in_ack;
         mon_wr_en    <= wr_en;
         mon_rx_done  <= rx_done;
     end
@@ -183,8 +183,8 @@ module tb_fsm_rx_entrada_moore;
     logic [ADDR_W:0]   tx_count;
     logic              gen_done;
 
-    req_ack_m2s_t      req_ack_in_m2s_sync;
-    req_ack_s2m_t      req_ack_in_s2m;
+    logic              in_req_sync;
+    logic              in_ack;
     logic [ADDR_W:0]   count;
     logic              wr_en;
     logic              rx_done;

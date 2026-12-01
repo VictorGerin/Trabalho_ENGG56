@@ -65,7 +65,7 @@ module tb_driver #(
     input  logic [DATA_W-1:0] tx_bram_data,
     output logic              drv_ready,
     output logic              rx_done,
-    output rx_out_s2m_t       rx_out_s2m,
+    output logic              out_ready,
     output logic [ADDR_W:0]   count,
     output logic [DATA_W-1:0] bram_rd_data
 );
@@ -74,12 +74,12 @@ module tb_driver #(
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             rx_done      <= 1'b0;
-            rx_out_s2m      <= '0;
+            out_ready       <= 1'b0;
             count        <= '0;
             bram_rd_data <= '0;
         end else if (tx_valid) begin
             rx_done           <= tx_rx_done;
-            rx_out_s2m.out_ready <= tx_out_ready;
+            out_ready       <= tx_out_ready;
             count             <= tx_count;
             bram_rd_data      <= tx_bram_data;
         end
@@ -96,7 +96,7 @@ module tb_monitor #(
     input  logic              clk,
     input  logic              rst_n,
     input  logic              rx_done,
-    input  rx_out_s2m_t       rx_out_s2m,
+    input  logic              out_ready,
     input  logic [ADDR_W:0]   count,
     input  logic [DATA_W-1:0] bram_rd_data,
     input  logic              out_valid,
@@ -118,7 +118,7 @@ module tb_monitor #(
         mon_valid     <= 1'b1;
         mon_rst_n     <= rst_n;
         mon_rx_done   <= rx_done;
-        mon_out_ready <= rx_out_s2m.out_ready;
+        mon_out_ready <= out_ready;
         mon_count     <= count;
         mon_bram_data <= bram_rd_data;
         mon_out_valid <= out_valid;
@@ -216,7 +216,7 @@ module tb_fsm_rx_saida_moore;
     logic              gen_done;
 
     logic              rx_done;
-    rx_out_s2m_t       rx_out_s2m;
+    logic              out_ready;
     logic [ADDR_W:0]   count;
     logic [DATA_W-1:0] bram_rd_data;
     logic              out_valid;
