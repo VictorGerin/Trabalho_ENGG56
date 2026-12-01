@@ -96,14 +96,10 @@ module tb_top;
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
     ) u_sender (
-        .clk      (clk_a),
-        .rst_n    (rst_n),
-        .in_valid (in_bus.valid),
-        .in_ready (in_bus.ready),
-        .in_data  (in_bus.data),
-        .out_req  (link_bus.req),
-        .out_ack  (link_bus.ack),
-        .out_data (link_bus.data)
+        .clk    (clk_a),
+        .rst_n  (rst_n),
+        .in_if  (in_bus),
+        .out_if (link_bus)
     );
 
     receiver #(

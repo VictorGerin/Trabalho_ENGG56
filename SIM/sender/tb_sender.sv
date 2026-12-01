@@ -234,19 +234,25 @@ module tb_sender;
     tb_generator #(.DATA_W(DATA_W)) u_generator (.done(gen_done), .*);
     tb_driver    #(.DATA_W(DATA_W)) u_driver    (.*);
 
+    valid_ready_if #(.DATA_W(DATA_W)) in_bus  ();
+    req_ack_if     #(.DATA_W(DATA_W)) out_bus ();
+
+    assign in_bus.valid = in_valid;
+    assign in_ready     = in_bus.ready;
+    assign in_bus.data  = in_data;
+    assign out_req      = out_bus.req;
+    assign out_bus.ack  = out_ack;
+    assign out_data     = out_bus.data;
+
     sender #(
         .DATA_W(DATA_W),
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
     ) dut (
-        .clk      (clk),
-        .rst_n    (rst_n),
-        .in_valid (in_valid),
-        .in_ready (in_ready),
-        .in_data  (in_data),
-        .out_req  (out_req),
-        .out_ack  (out_ack),
-        .out_data (out_data)
+        .clk    (clk),
+        .rst_n  (rst_n),
+        .in_if  (in_bus),
+        .out_if (out_bus)
     );
 
     tb_monitor #(.DATA_W(DATA_W)) u_monitor (.*);
