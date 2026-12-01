@@ -158,8 +158,7 @@ module tb_driver #(
             out_ack = 1'b0;
         end
         while (hs < BLOCK) begin
-            @(negedge clk);
-            while (!out_req) @(negedge clk);
+            do @(negedge clk); while (!out_req);   // ao menos 1 borda, até o REQ subir
             while (in_acc < hold && in_acc < BLOCK) @(negedge clk);
             d = rr(rmin, rmax);
             repeat (d) @(negedge clk);
