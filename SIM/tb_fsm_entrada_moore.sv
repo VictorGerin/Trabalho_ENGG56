@@ -4,28 +4,28 @@
 // 1. SENDER (Generator): gera transações de estímulo para o Driver
 // -----------------------------------------------------------------------------
 module tb_sender #(
-    parameter ADDR_W = 4
+    parameter int ADDR_W = 4
 )(
-    input  wire            clk,
-    input  wire            rst_n,
-    input  wire            drv_ready,
-    output reg             tx_valid,
-    output reg  [ADDR_W:0] tx_next_count,
-    output reg             tx_in_valid,
-    output reg             done
+    input  logic              clk,
+    input  logic              rst_n,
+    input  logic              drv_ready,
+    output logic              tx_valid,
+    output logic [ADDR_W:0]   tx_next_count,
+    output logic              tx_in_valid,
+    output logic              done
 );
-    integer step;
+    int step;
 
-    always @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             step          <= 0;
             tx_valid      <= 1'b0;
-            tx_next_count <= 5'd0;
+            tx_next_count <= '0;
             tx_in_valid   <= 1'b0;
             done          <= 1'b0;
         end else if (drv_ready && !done) begin
             tx_valid <= 1'b1;
-            case (step)
+            unique case (step)
                 // Idle em WR_ACCEPT
                 0: begin tx_in_valid <= 1'b0; tx_next_count <= 5'd0;  end
                 // Escritas válidas em WR_ACCEPT (count < 16)
@@ -57,23 +57,23 @@ endmodule
 // 2. DRIVER: converte transações do Sender em sinais de entrada do DUT
 // -----------------------------------------------------------------------------
 module tb_driver #(
-    parameter ADDR_W = 4
+    parameter int ADDR_W = 4
 )(
-    input  wire            clk,
-    input  wire            rst_n,
-    input  wire            tx_valid,
-    input  wire [ADDR_W:0] tx_next_count,
-    input  wire            tx_in_valid,
-    output wire            drv_ready,
-    output reg             in_valid,
-    output reg  [ADDR_W:0] next_count
+    input  logic              clk,
+    input  logic              rst_n,
+    input  logic              tx_valid,
+    input  logic [ADDR_W:0]   tx_next_count,
+    input  logic              tx_in_valid,
+    output logic              drv_ready,
+    output logic              in_valid,
+    output logic [ADDR_W:0]   next_count
 );
     assign drv_ready = rst_n;
 
-    always @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             in_valid   <= 1'b0;
-            next_count <= 5'd0;
+            next_count <= '0;
         end else if (tx_valid) begin
             in_valid   <= tx_in_valid;
             next_count <= tx_next_count;
@@ -85,27 +85,27 @@ endmodule
 // 3. MONITOR: observa passivamente os pinos do DUT e repassa ao Checker
 // -----------------------------------------------------------------------------
 module tb_monitor #(
-    parameter ADDR_W = 4
+    parameter int ADDR_W = 4
 )(
-    input  wire            clk,
-    input  wire            rst_n,
-    input  wire            in_valid,
-    input  wire [ADDR_W:0] next_count,
-    input  wire            in_ready,
-    input  wire            inc,
-    input  wire            wr_en,
-    output reg             mon_valid,
-    output reg             mon_in_valid,
-    output reg  [ADDR_W:0] mon_next_count,
-    output reg             mon_in_ready,
-    output reg             mon_inc,
-    output reg             mon_wr_en
+    input  logic              clk,
+    input  logic              rst_n,
+    input  logic              in_valid,
+    input  logic [ADDR_W:0]   next_count,
+    input  logic              in_ready,
+    input  logic              inc,
+    input  logic              wr_en,
+    output logic              mon_valid,
+    output logic              mon_in_valid,
+    output logic [ADDR_W:0]   mon_next_count,
+    output logic              mon_in_ready,
+    output logic              mon_inc,
+    output logic              mon_wr_en
 );
-    always @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             mon_valid      <= 1'b0;
             mon_in_valid   <= 1'b0;
-            mon_next_count <= 5'd0;
+            mon_next_count <= '0;
             mon_in_ready   <= 1'b0;
             mon_inc        <= 1'b0;
             mon_wr_en      <= 1'b0;
@@ -124,37 +124,41 @@ endmodule
 // 4. CHECKER (Scoreboard): modelo de referência da fsm_entrada_moore
 // -----------------------------------------------------------------------------
 module tb_checker #(
-    parameter ADDR_W = 4
+    parameter int ADDR_W = 4
 )(
-    input  wire            clk,
-    input  wire            rst_n,
-    input  wire            mon_valid,
-    input  wire            mon_in_valid,
-    input  wire [ADDR_W:0] mon_next_count,
-    input  wire            mon_in_ready,
-    input  wire            mon_inc,
-    input  wire            mon_wr_en,
-    output integer         pass_count,
-    output integer         fail_count
+    input  logic              clk,
+    input  logic              rst_n,
+    input  logic              mon_valid,
+    input  logic              mon_in_valid,
+    input  logic [ADDR_W:0]   mon_next_count,
+    input  logic              mon_in_ready,
+    input  logic              mon_inc,
+    input  logic              mon_wr_en,
+    output int                pass_count,
+    output int                fail_count
 );
-    localparam WR_ACCEPT = 1'b0;
-    localparam WR_FULL   = 1'b1;
+    typedef enum logic {
+        WR_ACCEPT = 1'b0,
+        WR_FULL   = 1'b1
+    } state_t;
 
-    reg ref_state;
-    reg exp_in_ready;
-    reg exp_inc;
-    reg exp_wr_en;
+    state_t ref_state;
+    logic   exp_in_ready;
+    logic   exp_inc;
+    logic   exp_wr_en;
 
-    always @(posedge clk or negedge rst_n) begin
+    always_comb begin
+        exp_in_ready = (ref_state == WR_ACCEPT);
+        exp_inc      = (ref_state == WR_ACCEPT) && mon_in_valid && (mon_next_count <= 5'd16);
+        exp_wr_en    = exp_inc;
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             ref_state  <= WR_ACCEPT;
             pass_count <= 0;
             fail_count <= 0;
         end else if (mon_valid) begin
-            exp_in_ready = (ref_state == WR_ACCEPT);
-            exp_inc      = (ref_state == WR_ACCEPT) && mon_in_valid && (mon_next_count <= 5'd16);
-            exp_wr_en    = exp_inc;
-
             if (mon_in_ready === exp_in_ready &&
                 mon_inc      === exp_inc &&
                 mon_wr_en    === exp_wr_en) begin
@@ -179,56 +183,38 @@ endmodule
 // TOP DO TESTBENCH
 // -----------------------------------------------------------------------------
 module tb_fsm_entrada_moore;
-    localparam ADDR_W = 4;
+    localparam int ADDR_W = 4;
 
-    reg clk;
-    reg rst_n;
+    logic clk;
+    logic rst_n;
 
-    wire            drv_ready;
-    wire            tx_valid;
-    wire [ADDR_W:0] tx_next_count;
-    wire            tx_in_valid;
-    wire            sender_done;
+    logic              drv_ready;
+    logic              tx_valid;
+    logic [ADDR_W:0]   tx_next_count;
+    logic              tx_in_valid;
+    logic              sender_done;
 
-    wire            in_valid;
-    wire [ADDR_W:0] next_count;
-    wire            in_ready;
-    wire            inc;
-    wire            wr_en;
+    logic              in_valid;
+    logic [ADDR_W:0]   next_count;
+    logic              in_ready;
+    logic              inc;
+    logic              wr_en;
 
-    wire            mon_valid;
-    wire            mon_in_valid;
-    wire [ADDR_W:0] mon_next_count;
-    wire            mon_in_ready;
-    wire            mon_inc;
-    wire            mon_wr_en;
+    logic              mon_valid;
+    logic              mon_in_valid;
+    logic [ADDR_W:0]   mon_next_count;
+    logic              mon_in_ready;
+    logic              mon_inc;
+    logic              mon_wr_en;
 
-    integer pass_count;
-    integer fail_count;
+    int pass_count;
+    int fail_count;
 
     initial clk = 1'b0;
     always #5 clk = ~clk;
 
-    tb_sender #(.ADDR_W(ADDR_W)) u_sender (
-        .clk           (clk),
-        .rst_n         (rst_n),
-        .drv_ready     (drv_ready),
-        .tx_valid      (tx_valid),
-        .tx_next_count (tx_next_count),
-        .tx_in_valid   (tx_in_valid),
-        .done          (sender_done)
-    );
-
-    tb_driver #(.ADDR_W(ADDR_W)) u_driver (
-        .clk           (clk),
-        .rst_n         (rst_n),
-        .tx_valid      (tx_valid),
-        .tx_next_count (tx_next_count),
-        .tx_in_valid   (tx_in_valid),
-        .drv_ready     (drv_ready),
-        .in_valid      (in_valid),
-        .next_count    (next_count)
-    );
+    tb_sender #(.ADDR_W(ADDR_W)) u_sender (.*);
+    tb_driver #(.ADDR_W(ADDR_W)) u_driver (.*);
 
     fsm_entrada_moore #(.ADDR_W(ADDR_W)) dut (
         .clk        (clk),
@@ -240,34 +226,8 @@ module tb_fsm_entrada_moore;
         .wr_en      (wr_en)
     );
 
-    tb_monitor #(.ADDR_W(ADDR_W)) u_monitor (
-        .clk            (clk),
-        .rst_n          (rst_n),
-        .in_valid       (in_valid),
-        .next_count     (next_count),
-        .in_ready       (in_ready),
-        .inc            (inc),
-        .wr_en          (wr_en),
-        .mon_valid      (mon_valid),
-        .mon_in_valid   (mon_in_valid),
-        .mon_next_count (mon_next_count),
-        .mon_in_ready   (mon_in_ready),
-        .mon_inc        (mon_inc),
-        .mon_wr_en      (mon_wr_en)
-    );
-
-    tb_checker #(.ADDR_W(ADDR_W)) u_checker (
-        .clk            (clk),
-        .rst_n          (rst_n),
-        .mon_valid      (mon_valid),
-        .mon_in_valid   (mon_in_valid),
-        .mon_next_count (mon_next_count),
-        .mon_in_ready   (mon_in_ready),
-        .mon_inc        (mon_inc),
-        .mon_wr_en      (mon_wr_en),
-        .pass_count     (pass_count),
-        .fail_count     (fail_count)
-    );
+    tb_monitor #(.ADDR_W(ADDR_W)) u_monitor (.*);
+    tb_checker #(.ADDR_W(ADDR_W)) u_checker (.*);
 
     initial begin
         $dumpfile("tb_fsm_entrada_moore.vcd");
