@@ -114,7 +114,7 @@ module tb_driver #(
     // ---- Thread de entrada: protocolo VALID / READY ----
     task thread_in;
         int i, k, g, lim, waited;
-        logic acc;
+        logic accepted;
         if (spurious > 0) repeat (spurious + 6) @(negedge clk);
         for (i = 0; i < n_words; i++) begin
             g = (i == 0 && valid_at_rst) ? 0 : rr(gmin, gmax);
@@ -132,11 +132,11 @@ module tb_driver #(
             waited = 0;
             do begin
                 if (waited > 0) @(negedge clk);   // da 2ª vez em diante: volta para a descida
-                acc = in_ready;                   // READY estável da descida até a próxima subida
+                accepted = in_ready;              // com VALID alto, READY=1 aqui = palavra aceita na próxima subida
                 @(posedge clk);                   // borda em que o DUV amostra o handshake
                 waited++;
-            end while (!acc && waited < lim);
-            if (acc) begin
+            end while (!accepted && waited < lim);
+            if (accepted) begin
                 in_acc++;
             end else if (i < BLOCK) begin
                 drv_fail++;
