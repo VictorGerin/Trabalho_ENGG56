@@ -33,31 +33,27 @@ static PLI_INT32 golden_entrada_calltf(PLI_BYTE8 *user_data) {
     int in_valid   = get_int_arg(arg_iter);
 
     int exp_in_ready = 0;
-    int exp_inc      = 0;
     int exp_wr_en    = 0;
 
     if (!rst_n) {
         golden_state = WR_IDLE;
         golden_total = 0;
         exp_in_ready = 0;
-        exp_inc      = 0;
         exp_wr_en    = 0;
     } else {
         exp_in_ready = (golden_state == WR_ACCEPT) ? 1 : 0;
-        exp_inc      = (golden_state == WR_ACCEPT) && in_valid ? 1 : 0;
-        exp_wr_en    = exp_inc;
+        exp_wr_en    = (golden_state == WR_ACCEPT) && in_valid ? 1 : 0;
 
         /* Bloco de 16 palavras por reset: após a 16ª fica em WR_DONE */
         if (golden_state == WR_IDLE) {
             golden_state = WR_ACCEPT;
-        } else if (golden_state == WR_ACCEPT && exp_inc) {
+        } else if (golden_state == WR_ACCEPT && exp_wr_en) {
             if (golden_total == 15) golden_state = WR_DONE;
             golden_total++;
         }
     }
 
     put_int_arg(arg_iter, exp_in_ready);
-    put_int_arg(arg_iter, exp_inc);
     put_int_arg(arg_iter, exp_wr_en);
     vpi_free_object(arg_iter);
 

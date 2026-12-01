@@ -25,10 +25,8 @@ module sender #(
     logic [ADDR_W-1:0] rd_ptr;
     logic [ADDR_W:0]   count;
 
-    logic              inc;
     logic              dec;
     logic              wr_en;
-    logic              rd_en;
     logic [ADDR_W:0]   next_count;
 
     // Sincronizador de 2 estágios para out_ack
@@ -54,7 +52,7 @@ module sender #(
 
     // Circuito combinacional de atualização de count (+1 / -1 / manter)
     always_comb begin
-        case ({inc, dec})
+        case ({wr_en, dec})
             2'b10:   next_count = (count < DEPTH) ? (count + 5'd1) : count;
             2'b01:   next_count = (count > 5'd0)  ? (count - 5'd1) : count;
             default: next_count = count; // 2'b00 ou 2'b11
@@ -68,7 +66,6 @@ module sender #(
         .rst_n    (rst_n),
         .in_valid (in_valid),
         .in_ready (in_ready),
-        .inc      (inc),
         .wr_en    (wr_en)
     );
 
@@ -83,8 +80,7 @@ module sender #(
         .out_ack_sync (out_ack_sync),
         .count        (count),
         .bram_rd_data (bram_rd_data),
-        .dec          (dec),
-        .rd_en        (rd_en)
+        .dec          (dec)
     );
 
     always_ff @(posedge clk or negedge rst_n) begin

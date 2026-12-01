@@ -11,8 +11,7 @@ module fsm_saida_moore #(
     input  logic              out_ack_sync,
     input  logic [ADDR_W:0]   count,
     input  logic [DATA_W-1:0] bram_rd_data,
-    output logic              dec,
-    output logic              rd_en
+    output logic              dec
 );
     typedef enum logic [1:0] {
         RD_IDLE         = 2'd0,
@@ -30,7 +29,6 @@ module fsm_saida_moore #(
 
     // Palavra aceita quando em requisição ativa com ACK sincronizado e fila não vazia
     assign dec   = (state == RD_REQ) && out_ack_sync && (count > 5'd0);
-    assign rd_en = load_data;
 
     always_comb begin
         next_state = state;

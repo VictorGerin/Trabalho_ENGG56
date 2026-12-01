@@ -124,18 +124,17 @@ module tb_monitor #(
     input logic              rst_n,
     input logic              in_valid,
     input logic              in_ready,
-    input logic              inc,
     input logic              wr_en
 );
     always @(posedge clk) begin
         $q_push(1, int'(rst_n), int'(in_valid),
-                   int'(in_ready), int'(inc), int'(wr_en));
+                   int'(in_ready), int'(wr_en));
     end
 
     always @(negedge rst_n) begin
         #0.1;
         $q_push(1, 0, int'(in_valid),
-                   int'(in_ready), int'(inc), int'(wr_en));
+                   int'(in_ready), int'(wr_en));
     end
 endmodule
 
@@ -147,26 +146,26 @@ module tb_checker(
     output int   fail_cnt,
     output logic finished
 );
-    int s_rst_n, s_valid, s_ready, s_inc, s_wr_en;
-    int exp_ready, exp_inc, exp_wr_en;
-    int inc_in_block;
+    int s_rst_n, s_valid, s_ready, s_wr_en;
+    int exp_ready, exp_wr_en;
+    int wr_in_block;
 
     task automatic drain_queue();
         while (!$q_empty(1)) begin
-            $q_pop(1, s_rst_n, s_valid, s_ready, s_inc, s_wr_en);
-            $golden_entrada(s_rst_n, s_valid, exp_ready, exp_inc, exp_wr_en);
+            $q_pop(1, s_rst_n, s_valid, s_ready, s_wr_en);
+            $golden_entrada(s_rst_n, s_valid, exp_ready, exp_wr_en);
 
-            if (!s_rst_n) inc_in_block = 0;
-            else if (s_inc) inc_in_block++;
+            if (!s_rst_n) wr_in_block = 0;
+            else if (s_wr_en) wr_in_block++;
 
-            if (s_ready !== exp_ready || s_inc !== exp_inc || s_wr_en !== exp_wr_en) begin
-                $display("[FAIL] t=%0t rst_n=%0d valid=%0d | DUV(rdy=%0d inc=%0d wr=%0d) != EXP(rdy=%0d inc=%0d wr=%0d)",
-                         $time, s_rst_n, s_valid, s_ready, s_inc, s_wr_en,
-                         exp_ready, exp_inc, exp_wr_en);
+            if (s_ready !== exp_ready || s_wr_en !== exp_wr_en) begin
+                $display("[FAIL] t=%0t rst_n=%0d valid=%0d | DUV(rdy=%0d wr=%0d) != EXP(rdy=%0d wr=%0d)",
+                         $time, s_rst_n, s_valid, s_ready, s_wr_en,
+                         exp_ready, exp_wr_en);
                 fail_cnt++;
-            end else if (inc_in_block > 16) begin
+            end else if (wr_in_block > 16) begin
                 $display("[FAIL] t=%0t mais de 16 palavras aceitas no mesmo bloco (%0d)",
-                         $time, inc_in_block);
+                         $time, wr_in_block);
                 fail_cnt++;
             end else begin
                 pass_cnt++;
@@ -177,7 +176,7 @@ module tb_checker(
     initial begin
         pass_cnt     = 0;
         fail_cnt     = 0;
-        inc_in_block = 0;
+        wr_in_block = 0;
         finished     = 1'b0;
 
         while (!done) begin
@@ -200,7 +199,7 @@ module tb_fsm_entrada_moore;
     logic              rst_n;
     logic              in_valid;
     logic              in_ready;
-    logic              inc, wr_en;
+    logic              wr_en;
     logic              drv_done, chk_done;
     int                tx_total, tx_aborted, pass_cnt, fail_cnt;
 
@@ -215,12 +214,12 @@ module tb_fsm_entrada_moore;
     fsm_entrada_moore #(.ADDR_W(ADDR_W)) dut (
         .clk(clk), .rst_n(rst_n),
         .in_valid(in_valid), .in_ready(in_ready),
-        .inc(inc), .wr_en(wr_en)
+        .wr_en(wr_en)
     );
 
     tb_monitor #(.ADDR_W(ADDR_W)) u_mon (
         .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(in_ready),
-        .inc(inc), .wr_en(wr_en)
+        .wr_en(wr_en)
     );
 
     tb_checker u_chk (

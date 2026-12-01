@@ -11,7 +11,6 @@ module fsm_entrada_moore #(
     input  logic              rst_n,
     input  logic              in_valid,
     output logic              in_ready,
-    output logic              inc,
     output logic              wr_en
 );
     localparam int DEPTH = (1 << ADDR_W);
@@ -31,8 +30,7 @@ module fsm_entrada_moore #(
     assign in_ready = (state == WR_ACCEPT);
 
     // Sinais de controle da escrita (habilita quando aceitando e há dado válido)
-    assign inc   = (state == WR_ACCEPT) && in_valid;
-    assign wr_en = inc;
+    assign wr_en = (state == WR_ACCEPT) && in_valid;
 
     always_comb begin
         next_state = state;
@@ -41,7 +39,7 @@ module fsm_entrada_moore #(
                 next_state = WR_ACCEPT; // 1 ciclo após o reset
             end
             WR_ACCEPT: begin
-                if (inc && (wr_total == DEPTH - 1))
+                if (wr_en && (wr_total == DEPTH - 1))
                     next_state = WR_DONE;
             end
             WR_DONE: begin
@@ -57,7 +55,7 @@ module fsm_entrada_moore #(
             wr_total <= '0;
         end else begin
             state <= next_state;
-            if (inc)
+            if (wr_en)
                 wr_total <= wr_total + 1'b1;
         end
     end

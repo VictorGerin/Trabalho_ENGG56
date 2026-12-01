@@ -40,7 +40,6 @@ module tb_driver #(
     output logic [ADDR_W:0]   count,
     output logic [DATA_W-1:0] bram_rd_data,
     input  logic              dec,
-    input  logic              rd_en,
     output logic              done,
     output int                tx_total,
     output int                tx_aborted
@@ -174,18 +173,17 @@ module tb_monitor #(
     input logic              out_ack_sync,
     input logic [ADDR_W:0]   count,
     input logic [DATA_W-1:0] bram_rd_data,
-    input logic              dec,
-    input logic              rd_en
+    input logic              dec
 );
     always @(posedge clk) begin
         $q_push(1, int'(rst_n), int'(out_ack_sync), int'(count), int'(bram_rd_data),
-                   int'(out_req), int'(dec), int'(rd_en), int'(out_data));
+                   int'(out_req), int'(dec), int'(out_data));
     end
 
     always @(negedge rst_n) begin
         #0.1;
         $q_push(1, 0, int'(out_ack_sync), int'(count), int'(bram_rd_data),
-                   int'(out_req), int'(dec), int'(rd_en), int'(out_data));
+                   int'(out_req), int'(dec), int'(out_data));
     end
 endmodule
 
@@ -197,21 +195,20 @@ module tb_checker(
     output int   fail_cnt,
     output logic finished
 );
-    int s_rst_n, s_ack, s_cnt, s_bram, s_req, s_dec, s_rd_en, s_data;
-    int exp_req, exp_dec, exp_rd_en, exp_data;
+    int s_rst_n, s_ack, s_cnt, s_bram, s_req, s_dec, s_data;
+    int exp_req, exp_dec, exp_data;
 
     task automatic drain_queue();
         while (!$q_empty(1)) begin
-            $q_pop(1, s_rst_n, s_ack, s_cnt, s_bram, s_req, s_dec, s_rd_en, s_data);
+            $q_pop(1, s_rst_n, s_ack, s_cnt, s_bram, s_req, s_dec, s_data);
             $golden_saida(s_rst_n, s_ack, s_cnt, s_bram,
-                          exp_req, exp_dec, exp_rd_en, exp_data);
+                          exp_req, exp_dec, exp_data);
 
-            if (s_req !== exp_req || s_dec !== exp_dec ||
-                s_rd_en !== exp_rd_en || s_data !== exp_data) begin
-                $display("[FAIL] t=%0t rst_n=%0d ack=%0d cnt=%0d | DUV(req=%0d dec=%0d rd=%0d d=0x%04h) != EXP(req=%0d dec=%0d rd=%0d d=0x%04h)",
+            if (s_req !== exp_req || s_dec !== exp_dec || s_data !== exp_data) begin
+                $display("[FAIL] t=%0t rst_n=%0d ack=%0d cnt=%0d | DUV(req=%0d dec=%0d d=0x%04h) != EXP(req=%0d dec=%0d d=0x%04h)",
                          $time, s_rst_n, s_ack, s_cnt,
-                         s_req, s_dec, s_rd_en, s_data,
-                         exp_req, exp_dec, exp_rd_en, exp_data);
+                         s_req, s_dec, s_data,
+                         exp_req, exp_dec, exp_data);
                 fail_cnt++;
             end else begin
                 pass_cnt++;
@@ -248,7 +245,7 @@ module tb_fsm_saida_moore;
     logic              out_ack_sync;
     logic [ADDR_W:0]   count;
     logic [DATA_W-1:0] bram_rd_data;
-    logic              dec, rd_en;
+    logic              dec;
     logic              drv_done, chk_done;
     int                tx_total, tx_aborted, pass_cnt, fail_cnt;
 
@@ -257,7 +254,7 @@ module tb_fsm_saida_moore;
     tb_driver #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_drv (
         .clk(clk), .rst_n(rst_n), .out_req(out_req), .out_data(out_data), .out_ack_sync(out_ack_sync),
         .count(count), .bram_rd_data(bram_rd_data),
-        .dec(dec), .rd_en(rd_en), .done(drv_done),
+        .dec(dec), .done(drv_done),
         .tx_total(tx_total), .tx_aborted(tx_aborted)
     );
 
@@ -265,13 +262,13 @@ module tb_fsm_saida_moore;
         .clk(clk), .rst_n(rst_n),
         .out_req(out_req), .out_data(out_data), .out_ack_sync(out_ack_sync),
         .count(count), .bram_rd_data(bram_rd_data),
-        .dec(dec), .rd_en(rd_en)
+        .dec(dec)
     );
 
     tb_monitor #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_mon (
         .clk(clk), .rst_n(rst_n), .out_req(out_req), .out_data(out_data), .out_ack_sync(out_ack_sync),
         .count(count), .bram_rd_data(bram_rd_data),
-        .dec(dec), .rd_en(rd_en)
+        .dec(dec)
     );
 
     tb_checker u_chk (
