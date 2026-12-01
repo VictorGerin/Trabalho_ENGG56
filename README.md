@@ -37,7 +37,9 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 ## 4. Máquinas de Estados (Moore)
 
-### 4.1 Sender — Entrada (`RTL/sender/fsm_entrada_moore.sv`)
+### 4.1 Sender
+
+#### 4.1.1 Sender — Entrada (`RTL/sender/fsm_entrada_moore.sv`)
 
 **Tabela de Transições**
 
@@ -59,7 +61,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 ---
 
-### 4.2 Sender — Saída (`RTL/sender/fsm_saida_moore.sv`)
+#### 4.1.2 Sender — Saída (`RTL/sender/fsm_saida_moore.sv`)
 
 **Tabela de Transições**
 
@@ -83,7 +85,9 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 ---
 
-### 4.3 Receiver — Entrada (`RTL/receiver/fsm_rx_entrada_moore.sv`)
+### 4.2 Receiver
+
+#### 4.2.1 Receiver — Entrada (`RTL/receiver/fsm_rx_entrada_moore.sv`)
 
 **Tabela de Transições**
 
@@ -109,7 +113,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 ---
 
-### 4.4 Receiver — Saída (`RTL/receiver/fsm_rx_saida_moore.sv`)
+#### 4.2.2 Receiver — Saída (`RTL/receiver/fsm_rx_saida_moore.sv`)
 
 **Tabela de Transições**
 
