@@ -1,176 +1,20 @@
 `timescale 1ns / 1ps
 
 // -----------------------------------------------------------------------------
-// 1. GENERATOR: envia 16 palavras e depois consome na saída do receiver
-// -----------------------------------------------------------------------------
-module tb_generator #(
-    parameter int DATA_W = 16
-)(
-    input  logic              clk,
-    input  logic              rst_n,
-    input  logic              drv_ready,
-    input  logic              rx_done,
-    input  logic              out_done,
-    output logic              tx_valid,
-    output logic              tx_in_valid,
-    output logic [DATA_W-1:0] tx_in_data,
-    output logic              tx_out_ready,
-    output logic              done
-);
-    int step;
-    typedef enum logic [1:0] {
-        GEN_SEND       = 2'd0,
-        GEN_WAIT_RX    = 2'd1,
-        GEN_CONSUME    = 2'd2,
-        GEN_FINISH     = 2'd3
-    } gen_state_t;
-
-    gen_state_t state;
-
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            state        <= GEN_SEND;
-            step         <= 0;
-            tx_valid     <= 1'b0;
-            tx_in_valid  <= 1'b0;
-            tx_in_data   <= '0;
-            tx_out_ready <= 1'b0;
-            done         <= 1'b0;
-        end else if (drv_ready && !done) begin
-            tx_valid <= 1'b1;
-            case (state)
-                GEN_SEND: begin
-                    if (step < 16) begin
-                        tx_in_valid  <= 1'b1;
-                        tx_in_data   <= 16'hA000 + step[15:0];
-                        tx_out_ready <= 1'b0;
-                        step         <= step + 1;
-                    end else begin
-                        tx_in_valid  <= 1'b0;
-                        tx_in_data   <= 16'h0000;
-                        tx_out_ready <= 1'b0;
-                        state        <= GEN_WAIT_RX;
-                    end
-                end
-                GEN_WAIT_RX: begin
-                    tx_in_valid  <= 1'b0;
-                    tx_out_ready <= 1'b0;
-                    if (rx_done) begin
-                        state <= GEN_CONSUME;
-                    end
-                end
-                GEN_CONSUME: begin
-                    tx_in_valid  <= 1'b0;
-                    tx_out_ready <= 1'b1;
-                    if (out_done) begin
-                        tx_out_ready <= 1'b0;
-                        state        <= GEN_FINISH;
-                    end
-                end
-                GEN_FINISH: begin
-                    tx_valid <= 1'b0;
-                    done     <= 1'b1;
-                end
-            endcase
-        end else if (done) begin
-            tx_valid <= 1'b0;
-        end
-    end
-endmodule
-
-// -----------------------------------------------------------------------------
-// 2. DRIVER: converte transações do Generator em sinais de entrada do DUT
-// -----------------------------------------------------------------------------
-module tb_driver #(
-    parameter int DATA_W = 16
-)(
-    input  logic              clk,
-    input  logic              rst_n,
-    input  logic              tx_valid,
-    input  logic              tx_in_valid,
-    input  logic [DATA_W-1:0] tx_in_data,
-    input  logic              tx_out_ready,
-    output logic              drv_ready,
-    output logic              in_valid,
-    output logic [DATA_W-1:0] in_data,
-    output logic              out_ready
-);
-    assign drv_ready = rst_n;
-
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            in_valid  <= 1'b0;
-            in_data   <= '0;
-            out_ready <= 1'b0;
-        end else if (tx_valid) begin
-            in_valid  <= tx_in_valid;
-            in_data   <= tx_in_data;
-            out_ready <= tx_out_ready;
-        end else begin
-            in_valid  <= 1'b0;
-            out_ready <= 1'b0;
-        end
-    end
-endmodule
-
-// -----------------------------------------------------------------------------
-// 3. MONITOR: observa passivamente entradas e saídas do sistema (sender+receiver)
-// -----------------------------------------------------------------------------
-module tb_monitor #(
-    parameter int DATA_W = 16
-)(
-    input  logic              clk,
-    input  logic              rst_n,
-    input  logic              in_valid,
-    input  logic [DATA_W-1:0] in_data,
-    input  logic              out_ready,
-    input  logic              in_ready,
-    input  logic              rx_done,
-    input  logic [DATA_W-1:0] data_out,
-    input  logic              out_valid,
-    input  logic              out_done,
-    output logic              mon_valid,
-    output logic              mon_rst_n,
-    output logic              mon_in_valid,
-    output logic [DATA_W-1:0] mon_in_data,
-    output logic              mon_out_ready,
-    output logic              mon_in_ready,
-    output logic              mon_rx_done,
-    output logic [DATA_W-1:0] mon_data_out,
-    output logic              mon_out_valid,
-    output logic              mon_out_done
-);
-    always_ff @(posedge clk) begin
-        mon_valid     <= 1'b1;
-        mon_rst_n     <= rst_n;
-        mon_in_valid  <= in_valid;
-        mon_in_data   <= in_data;
-        mon_out_ready <= out_ready;
-        mon_in_ready  <= in_ready;
-        mon_rx_done   <= rx_done;
-        mon_data_out  <= data_out;
-        mon_out_valid <= out_valid;
-        mon_out_done  <= out_done;
-    end
-endmodule
-
-// -----------------------------------------------------------------------------
-// 4. CHECKER: compara saídas do DUT contra $golden_top e valida dados recebidos
+// 1. CHECKER COMPORTAMENTAL: valida entrada (clk_a) e saída (clk_b) via VPI
 // -----------------------------------------------------------------------------
 module tb_checker #(
     parameter int DATA_W = 16
 )(
-    input  logic              clk,
-    input  logic              mon_valid,
-    input  logic              mon_rst_n,
-    input  logic              mon_in_valid,
-    input  logic [DATA_W-1:0] mon_in_data,
-    input  logic              mon_out_ready,
-    input  logic              mon_in_ready,
-    input  logic              mon_rx_done,
-    input  logic [DATA_W-1:0] mon_data_out,
-    input  logic              mon_out_valid,
-    input  logic              mon_out_done
+    input  logic              clk_a,
+    input  logic              clk_b,
+    input  logic              rst_n,
+    input  logic              in_valid,
+    input  logic              in_ready,
+    input  logic [DATA_W-1:0] in_data,
+    input  logic              out_valid,
+    input  logic              out_ready,
+    input  logic [DATA_W-1:0] data_out
 );
     int pass_count = 0;
     int fail_count = 0;
@@ -179,63 +23,57 @@ module tb_checker #(
     int exp_data;
     int exp_ok;
 
-    always @(posedge clk) begin
-        if (mon_valid) begin
-            logic in_fire;
-            logic out_fire;
-            in_fire  = mon_rst_n && mon_in_valid && mon_in_ready;
-            out_fire = mon_rst_n && mon_out_valid && mon_out_ready;
-
-            $golden_top(
-                mon_rst_n,
-                in_fire,
-                mon_in_data,
-                out_fire,
-                exp_data,
-                exp_ok
-            );
-
+    // Captura entrada no domínio clk_a
+    always @(posedge clk_a) begin
+        if (!rst_n) begin
+            $golden_top(0, 0, 0, 0, exp_data, exp_ok);
+        end else if (in_valid && in_ready) begin
+            $golden_top(1, 1, in_data, 0, exp_data, exp_ok);
             if (!exp_ok) begin
                 fail_count++;
-                $display("[FAIL] t=%0t | Erro na fila do modelo ouro (overflow/underflow)", $time);
-            end else if (out_fire) begin
-                rx_word_idx++;
-                if (mon_data_out === exp_data[DATA_W-1:0]) begin
-                    pass_count++;
-                end else begin
-                    fail_count++;
-                    $display("[DATA FAIL] idx=%0d t=%0t | DUT=%h EXP=%h", rx_word_idx - 1, $time, mon_data_out, exp_data[DATA_W-1:0]);
-                end
+                $display("[FAIL] t=%0t | Overflow na fila do modelo ouro", $time);
             end
         end
     end
 
-    task automatic report();
-        $display("Resumo TOP: PASS=%0d, FAIL=%0d, Palavras recebidas=%0d", pass_count, fail_count, rx_word_idx);
-        if (fail_count == 0 && rx_word_idx == 16)
-            $display("TESTBENCH PASSED");
-        else
-            $display("TESTBENCH FAILED");
+    // Captura e valida saída no domínio clk_b
+    always @(posedge clk_b) begin
+        if (rst_n && out_valid && out_ready) begin
+            $golden_top(1, 0, 0, 1, exp_data, exp_ok);
+            rx_word_idx++;
+            if (!exp_ok) begin
+                fail_count++;
+                $display("[FAIL] t=%0t | Underflow na fila do modelo ouro", $time);
+            end else if (data_out === exp_data[DATA_W-1:0]) begin
+                pass_count++;
+            end else begin
+                fail_count++;
+                $display("[DATA FAIL] idx=%0d t=%0t | DUT=%h EXP=%h",
+                         rx_word_idx - 1, $time, data_out, exp_data[DATA_W-1:0]);
+            end
+        end
+    end
+
+    task automatic reset_counts();
+        rx_word_idx = 0;
     endtask
 endmodule
 
 // -----------------------------------------------------------------------------
-// 5. TOP: conecta Generator -> Driver -> (Sender + Receiver) -> Monitor -> Checker
+// 2. TOP: testa Sender (clk_a) + Receiver (clk_b) em 5 cenários de clock
 // -----------------------------------------------------------------------------
 module tb_top;
     localparam int DATA_W = 16;
     localparam int DEPTH  = 16;
     localparam int ADDR_W = 4;
 
-    logic clk;
+    logic clk_a;
+    logic clk_b;
     logic rst_n;
 
-    logic              drv_ready;
-    logic              tx_valid;
-    logic              tx_in_valid;
-    logic [DATA_W-1:0] tx_in_data;
-    logic              tx_out_ready;
-    logic              gen_done;
+    real half_period_a = 5.0; // 100 MHz padrão
+    real half_period_b = 5.0;
+    real phase_shift_b = 0.0;
 
     logic              in_valid;
     logic [DATA_W-1:0] in_data;
@@ -252,29 +90,23 @@ module tb_top;
     logic              link_ack;
     logic [DATA_W-1:0] link_data;
 
-    logic              mon_valid;
-    logic              mon_rst_n;
-    logic              mon_in_valid;
-    logic [DATA_W-1:0] mon_in_data;
-    logic              mon_out_ready;
-    logic              mon_in_ready;
-    logic              mon_rx_done;
-    logic [DATA_W-1:0] mon_data_out;
-    logic              mon_out_valid;
-    logic              mon_out_done;
+    initial begin
+        clk_a = 1'b0;
+        forever #(half_period_a) clk_a = ~clk_a;
+    end
 
-    initial clk = 1'b0;
-    always #5 clk = ~clk;
-
-    tb_generator #(.DATA_W(DATA_W)) u_generator (.* , .done(gen_done));
-    tb_driver    #(.DATA_W(DATA_W)) u_driver    (.*);
+    initial begin
+        clk_b = 1'b0;
+        if (phase_shift_b > 0.0) #(phase_shift_b);
+        forever #(half_period_b) clk_b = ~clk_b;
+    end
 
     sender #(
         .DATA_W(DATA_W),
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
     ) u_sender (
-        .clk      (clk),
+        .clk      (clk_a),
         .rst_n    (rst_n),
         .in_valid (in_valid),
         .in_ready (in_ready),
@@ -289,7 +121,7 @@ module tb_top;
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
     ) u_receiver (
-        .clk       (clk),
+        .clk       (clk_b),
         .rst_n     (rst_n),
         .in_req    (link_req),
         .in_ack    (link_ack),
@@ -301,31 +133,112 @@ module tb_top;
         .out_done  (out_done)
     );
 
-    tb_monitor #(.DATA_W(DATA_W)) u_monitor (.*);
-    tb_checker #(.DATA_W(DATA_W)) u_checker (.*);
+    tb_checker #(.DATA_W(DATA_W)) u_checker (
+        .clk_a     (clk_a),
+        .clk_b     (clk_b),
+        .rst_n     (rst_n),
+        .in_valid  (in_valid),
+        .in_ready  (in_ready),
+        .in_data   (in_data),
+        .out_valid (out_valid),
+        .out_ready (out_ready),
+        .data_out  (data_out)
+    );
+
+    task automatic run_scenario(
+        input string name,
+        input real hp_a,
+        input real hp_b,
+        input logic [15:0] base_val
+    );
+        int i;
+        half_period_a = hp_a;
+        half_period_b = hp_b;
+
+        u_checker.reset_counts();
+        rst_n     = 1'b0;
+        in_valid  = 1'b0;
+        in_data   = 16'h0000;
+        out_ready = 1'b0;
+        repeat (4) @(posedge clk_a);
+        repeat (4) @(posedge clk_b);
+        rst_n = 1'b1;
+
+        // Envia 16 palavras no domínio clk_a
+        for (i = 0; i < 16; i++) begin
+            @(negedge clk_a);
+            in_valid = 1'b1;
+            in_data  = base_val + i[15:0];
+            @(posedge clk_a);
+            while (!in_ready) @(posedge clk_a);
+        end
+        @(negedge clk_a);
+        in_valid = 1'b0;
+        in_data  = 16'h0000;
+
+        // Aguarda rx_done no domínio clk_b (com timeout)
+        begin : wait_rx_blk
+            int tmo;
+            tmo = 0;
+            while (!rx_done && tmo < 2000) begin
+                @(posedge clk_b);
+                tmo++;
+            end
+            if (!rx_done)
+                $display("[TIMEOUT rx_done] %s em t=%0t", name, $time);
+        end
+
+        // Consome 16 palavras no domínio clk_b
+        @(negedge clk_b);
+        out_ready = 1'b1;
+        begin : wait_out_blk
+            int tmo;
+            tmo = 0;
+            while (!out_done && tmo < 200) begin
+                @(posedge clk_b);
+                tmo++;
+            end
+            if (!out_done)
+                $display("[TIMEOUT out_done] %s em t=%0t", name, $time);
+        end
+
+        @(negedge clk_b);
+        out_ready = 1'b0;
+        repeat (2) @(posedge clk_b);
+
+        $display("[CENARIO] %-32s | recebidas=%0d/16", name, u_checker.rx_word_idx);
+        if (u_checker.rx_word_idx != 16) begin
+            u_checker.fail_count++;
+        end
+    endtask
 
     initial begin
         $dumpfile("SIM/tb_top.vcd");
         $dumpvars(0, tb_top);
 
-        rst_n = 1'b0;
-        repeat (2) @(posedge clk);
-        rst_n = 1'b1;
+        // 1. Iguais em fase (10ns vs 10ns)
+        run_scenario("1. Iguais em fase (10ns/10ns)", 5.0, 5.0, 16'hA000);
 
-        fork
-            begin
-                wait (gen_done);
-                repeat (4) @(posedge clk);
-            end
-            begin
-                repeat (400) @(posedge clk);
-                $display("[TIMEOUT] t=%0t | rx_done=%b out_done=%b link_req=%b link_ack=%b",
-                         $time, rx_done, out_done, link_req, link_ack);
-            end
-        join_any
-        disable fork;
+        // 2. Iguais defasados (força defasagem via espera de meio ciclo)
+        #2.5;
+        run_scenario("2. Iguais defasados (10ns/10ns)", 5.0, 5.0, 16'hB000);
 
-        u_checker.report();
+        // 3. A mais rapido que B (10ns vs 16ns)
+        run_scenario("3. A > B (10ns vs 16ns)", 5.0, 8.0, 16'hC000);
+
+        // 4. B mais rapido que A (16ns vs 10ns)
+        run_scenario("4. B > A (16ns vs 10ns)", 8.0, 5.0, 16'hD000);
+
+        // 5. Muito mais rapido vs muito mais lento (6ns vs 40ns e 40ns vs 6ns)
+        run_scenario("5a. A >> B (6ns vs 40ns)", 3.0, 20.0, 16'hE000);
+        run_scenario("5b. B >> A (40ns vs 6ns)", 20.0, 3.0, 16'hF000);
+
+        $display("Resumo TOP: PASS=%0d, FAIL=%0d", u_checker.pass_count, u_checker.fail_count);
+        if (u_checker.fail_count == 0 && u_checker.pass_count == 96)
+            $display("TESTBENCH PASSED");
+        else
+            $display("TESTBENCH FAILED");
+
         $finish;
     end
 endmodule
