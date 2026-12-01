@@ -25,7 +25,7 @@ module tb_sender #(
             done          <= 1'b0;
         end else if (drv_ready && !done) begin
             tx_valid <= 1'b1;
-            unique case (step)
+            case (step)
                 // Idle em WR_ACCEPT
                 0: begin tx_in_valid <= 1'b0; tx_next_count <= 5'd0;  end
                 // Escritas válidas em WR_ACCEPT (count < 16)
@@ -121,7 +121,7 @@ module tb_monitor #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 4. CHECKER (Scoreboard): modelo de referência da fsm_entrada_moore
+// 4. CHECKER (Scoreboard): delega verificação ao padrão ouro em C via VPI
 // -----------------------------------------------------------------------------
 module tb_checker #(
     parameter int ADDR_W = 4
@@ -133,48 +133,13 @@ module tb_checker #(
     input  logic [ADDR_W:0]   mon_next_count,
     input  logic              mon_in_ready,
     input  logic              mon_inc,
-    input  logic              mon_wr_en,
-    output int                pass_count,
-    output int                fail_count
+    input  logic              mon_wr_en
 );
-    typedef enum logic {
-        WR_ACCEPT = 1'b0,
-        WR_FULL   = 1'b1
-    } state_t;
-
-    state_t ref_state;
-    logic   exp_in_ready;
-    logic   exp_inc;
-    logic   exp_wr_en;
-
-    always_comb begin
-        exp_in_ready = (ref_state == WR_ACCEPT);
-        exp_inc      = (ref_state == WR_ACCEPT) && mon_in_valid && (mon_next_count <= 5'd16);
-        exp_wr_en    = exp_inc;
-    end
-
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            ref_state  <= WR_ACCEPT;
-            pass_count <= 0;
-            fail_count <= 0;
+            $golden_check(0, 0, 0, 0, 0, 0);
         end else if (mon_valid) begin
-            if (mon_in_ready === exp_in_ready &&
-                mon_inc      === exp_inc &&
-                mon_wr_en    === exp_wr_en) begin
-                pass_count <= pass_count + 1;
-            end else begin
-                fail_count <= fail_count + 1;
-                $display("[FAIL] t=%0t | in_valid=%b next_count=%0d | got(ready=%b inc=%b wr_en=%b) exp(ready=%b inc=%b wr_en=%b)",
-                         $time, mon_in_valid, mon_next_count,
-                         mon_in_ready, mon_inc, mon_wr_en,
-                         exp_in_ready, exp_inc, exp_wr_en);
-            end
-
-            case (ref_state)
-                WR_ACCEPT: if (exp_inc && (mon_next_count == 5'd16)) ref_state <= WR_FULL;
-                WR_FULL:   if (mon_next_count < 5'd16)               ref_state <= WR_ACCEPT;
-            endcase
+            $golden_check(1, mon_in_valid, mon_next_count, mon_in_ready, mon_inc, mon_wr_en);
         end
     end
 endmodule
@@ -207,9 +172,6 @@ module tb_fsm_entrada_moore;
     logic              mon_inc;
     logic              mon_wr_en;
 
-    int pass_count;
-    int fail_count;
-
     initial clk = 1'b0;
     always #5 clk = ~clk;
 
@@ -230,7 +192,7 @@ module tb_fsm_entrada_moore;
     tb_checker #(.ADDR_W(ADDR_W)) u_checker (.*);
 
     initial begin
-        $dumpfile("tb_fsm_entrada_moore.vcd");
+        $dumpfile("SIM/tb_fsm_entrada_moore.vcd");
         $dumpvars(0, tb_fsm_entrada_moore);
 
         rst_n = 1'b0;
@@ -240,13 +202,7 @@ module tb_fsm_entrada_moore;
         wait (sender_done);
         repeat (3) @(posedge clk);
 
-        $display("Resumo: PASS=%0d, FAIL=%0d", pass_count, fail_count);
-        if (fail_count == 0)
-            $display("TESTBENCH PASSED");
-        else
-            $display("TESTBENCH FAILED");
-
+        $golden_summary();
         $finish;
     end
 endmodule
-
