@@ -63,12 +63,7 @@ static PLI_INT32 golden_sender_calltf(PLI_BYTE8 *user_data) {
 
         int in_fire  = in_valid && exp_in_ready;
         int out_fire = out_req_reg && ack_sync && (q_count > 0);
-
-        if (in_fire) {
-            queue[q_tail] = in_data;
-            q_tail = (q_tail + 1) % DEPTH;
-            q_count++;
-        }
+        int prev_count = q_count;
 
         if (out_fire) {
             q_head = (q_head + 1) % DEPTH;
@@ -78,14 +73,20 @@ static PLI_INT32 golden_sender_calltf(PLI_BYTE8 *user_data) {
         } else if (wait_ack_low) {
             if (!ack_sync) {
                 wait_ack_low = 0;
-                if (q_count > 0) {
+                if (prev_count > 0) {
                     out_req_reg  = 1;
                     out_data_reg = queue[q_head];
                 }
             }
-        } else if (!out_req_reg && (q_count > 0)) {
+        } else if (!out_req_reg && (prev_count > 0)) {
             out_req_reg  = 1;
             out_data_reg = queue[q_head];
+        }
+
+        if (in_fire) {
+            queue[q_tail] = in_data;
+            q_tail = (q_tail + 1) % DEPTH;
+            q_count++;
         }
 
         ack_sync = ack_ff1;
