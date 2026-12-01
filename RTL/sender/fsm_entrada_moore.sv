@@ -5,8 +5,8 @@ module fsm_entrada_moore #(
 )(
     input  logic              clk,
     input  logic              rst_n,
-    input  valid_ready_m2s_t  in_m2s,
-    output valid_ready_s2m_t  in_s2m,
+    input  valid_ready_m2s_t  valid_ready_in_m2s,
+    output valid_ready_s2m_t  valid_ready_in_s2m,
     input  logic [ADDR_W:0]   next_count,
     output logic              inc,
     output logic              wr_en
@@ -21,10 +21,10 @@ module fsm_entrada_moore #(
     state_t state, next_state;
 
     // Saída de Moore: depende apenas do estado atual
-    assign in_s2m.ready = (state == WR_ACCEPT);
+    assign valid_ready_in_s2m.ready = (state == WR_ACCEPT);
 
     // Sinais de controle da escrita (habilita quando aceitando e há dado válido)
-    assign inc   = (state == WR_ACCEPT) && in_m2s.valid;
+    assign inc   = (state == WR_ACCEPT) && valid_ready_in_m2s.valid;
     assign wr_en = inc;
 
     always_comb begin

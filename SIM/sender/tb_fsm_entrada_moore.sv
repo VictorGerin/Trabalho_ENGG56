@@ -54,7 +54,7 @@ module tb_generator #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 2. DRIVER: converte transações do Generator em sinais de entrada do DUT
+// 2. DRIVER: converte transações do Generator em sinais de entrada do duv
 // -----------------------------------------------------------------------------
 module tb_driver #(
     parameter int ADDR_W = 4
@@ -82,7 +82,7 @@ module tb_driver #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 3. MONITOR: observa passivamente os pinos do DUT e repassa ao Checker
+// 3. MONITOR: observa passivamente os pinos do duv e repassa ao Checker
 // -----------------------------------------------------------------------------
 module tb_monitor #(
     parameter int ADDR_W = 4
@@ -121,7 +121,7 @@ module tb_monitor #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 4. CHECKER (Scoreboard): obtém sinais do padrão ouro via VPI e compara com DUT
+// 4. CHECKER (Scoreboard): obtém sinais do padrão ouro via VPI e compara com duv
 // -----------------------------------------------------------------------------
 module tb_checker #(
     parameter int ADDR_W = 4
@@ -154,7 +154,7 @@ module tb_checker #(
                 pass_count++;
             end else begin
                 fail_count++;
-                $display("[FAIL] t=%0t in_valid=%0b next_count=%0d | DUT(ready=%0b inc=%0b wr_en=%0b) EXP(ready=%0b inc=%0b wr_en=%0b)",
+                $display("[FAIL] t=%0t in_valid=%0b next_count=%0d | duv(ready=%0b inc=%0b wr_en=%0b) EXP(ready=%0b inc=%0b wr_en=%0b)",
                          $time, mon_in_valid, mon_next_count,
                          mon_in_ready, mon_inc, mon_wr_en,
                          exp_in_ready[0], exp_inc[0], exp_wr_en[0]);
@@ -199,7 +199,7 @@ module tb_fsm_entrada_moore;
     tb_generator #(.ADDR_W(ADDR_W)) u_generator (.done(gen_done), .*);
     tb_driver #(.ADDR_W(ADDR_W)) u_driver (.*);
 
-    fsm_entrada_moore #(.ADDR_W(ADDR_W)) dut (
+    fsm_entrada_moore #(.ADDR_W(ADDR_W)) duv (
         .clk        (clk),
         .rst_n      (rst_n),
         .in_valid   (in_valid),

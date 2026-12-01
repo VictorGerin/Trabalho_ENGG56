@@ -26,9 +26,11 @@ module tb_generator #(
         input string name,
         input real a_hp,
         input real b_hp,
-        input logic [15:0] base_val
+        input logic [15:0] base_val,
+        input int gap_first  = 0,
+        input int gap_second = 0
     );
-        int i;
+        int i, g, cur_gap;
         scenario_id  = id;
         hp_a         = a_hp;
         hp_b         = b_hp;
@@ -39,9 +41,17 @@ module tb_generator #(
         repeat (4) @(posedge clk_a);
         repeat (4) @(posedge clk_b);
         tx_rst_n = 1'b1;
+        repeat (3) @(posedge clk_a);
+        repeat (3) @(posedge clk_b);
 
         // Envia 16 palavras no domínio clk_a
         for (i = 0; i < 16; i++) begin
+            cur_gap = (i < 6) ? gap_first : gap_second;
+            for (g = 0; g < cur_gap; g++) begin
+                @(negedge clk_a);
+                tx_in_valid = 1'b0;
+                @(posedge clk_a);
+            end
             @(negedge clk_a);
             tx_in_valid = 1'b1;
             tx_in_data  = base_val + i[15:0];
@@ -101,13 +111,15 @@ module tb_generator #(
         run_scenario(4, "4. B > A (16ns vs 10ns)",         8.0,  5.0, 16'hD000);
         run_scenario(5, "5a. A >> B (6ns vs 40ns)",        3.0, 20.0, 16'hE000);
         run_scenario(6, "5b. B >> A (40ns vs 6ns)",       20.0,  3.0, 16'hF000);
+        run_scenario(7, "6. valid lento (gap=8)",          5.0,  5.0, 16'h1000, 8, 8);
+        run_scenario(8, "7. rajada + queda (gap=0->8)",    5.0,  5.0, 16'h2000, 0, 8);
 
         done = 1'b1;
     end
 endmodule
 
 // -----------------------------------------------------------------------------
-// 2. DRIVER: converte transações do Generator para os barramentos do DUT
+// 2. DRIVER: converte transações do Generator para os barramentos do duv
 // -----------------------------------------------------------------------------
 module tb_driver #(
     parameter int DATA_W = 16
@@ -118,14 +130,14 @@ module tb_driver #(
     input  logic              tx_out_ready,
     output logic              drv_ready,
     output logic              rst_n,
-    output valid_ready_m2s_t  in_m2s,
-    output rx_out_s2m_t       out_s2m
+    output valid_ready_m2s_t  valid_ready_in_m2s,
+    output rx_out_s2m_t       rx_out_s2m
 );
     assign drv_ready         = 1'b1;
     assign rst_n             = tx_rst_n;
-    assign in_m2s.valid      = tx_in_valid;
-    assign in_m2s.data       = tx_in_data;
-    assign out_s2m.out_ready = tx_out_ready;
+    assign valid_ready_in_m2s.valid      = tx_in_valid;
+    assign valid_ready_in_m2s.data       = tx_in_data;
+    assign rx_out_s2m.out_ready = tx_out_ready;
 endmodule
 
 // -----------------------------------------------------------------------------
@@ -137,10 +149,10 @@ module tb_monitor #(
     input  logic              clk_a,
     input  logic              clk_b,
     input  logic              rst_n,
-    input  valid_ready_m2s_t  in_m2s,
-    input  valid_ready_s2m_t  in_s2m,
-    input  rx_out_m2s_t       out_m2s,
-    input  rx_out_s2m_t       out_s2m,
+    input  valid_ready_m2s_t  valid_ready_in_m2s,
+    input  valid_ready_s2m_t  valid_ready_in_s2m,
+    input  rx_out_m2s_t       rx_out_m2s,
+    input  rx_out_s2m_t       rx_out_s2m,
     output logic              mon_a_fire,
     output logic              mon_a_rst_n,
     output logic [DATA_W-1:0] mon_in_data,
@@ -150,14 +162,14 @@ module tb_monitor #(
 );
     always_ff @(posedge clk_a) begin
         mon_a_rst_n <= rst_n;
-        mon_a_fire  <= rst_n && in_m2s.valid && in_s2m.ready;
-        mon_in_data <= in_m2s.data;
+        mon_a_fire  <= rst_n && valid_ready_in_m2s.valid && valid_ready_in_s2m.ready;
+        mon_in_data <= valid_ready_in_m2s.data;
     end
 
     always_ff @(posedge clk_b) begin
         mon_b_rst_n  <= rst_n;
-        mon_b_fire   <= rst_n && out_m2s.out_valid && out_s2m.out_ready;
-        mon_data_out <= out_m2s.data_out;
+        mon_b_fire   <= rst_n && rx_out_m2s.out_valid && rx_out_s2m.out_ready;
+        mon_data_out <= rx_out_m2s.data_out;
     end
 endmodule
 
@@ -204,7 +216,7 @@ module tb_checker #(
                 pass_count++;
             end else begin
                 fail_count++;
-                $display("[DATA FAIL] t=%0t | DUT=%h EXP=%h",
+                $display("[DATA FAIL] t=%0t | duv=%h EXP=%h",
                          $time, mon_data_out, exp_data[DATA_W-1:0]);
             end
         end
@@ -212,7 +224,7 @@ module tb_checker #(
 
     task automatic report();
         $display("Resumo TOP: PASS=%0d, FAIL=%0d", pass_count, fail_count);
-        if (fail_count == 0 && pass_count == 96)
+        if (fail_count == 0 && pass_count == 128)
             $display("TESTBENCH PASSED");
         else
             $display("TESTBENCH FAILED");
@@ -220,7 +232,7 @@ module tb_checker #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 5. TOP: Generator -> Driver -> DUT (Sender + Receiver) -> Monitor -> Checker
+// 5. TOP: Generator -> Driver -> duv (Sender + Receiver) -> Monitor -> Checker
 // -----------------------------------------------------------------------------
 module tb_top;
     localparam int DATA_W = 16;
@@ -237,12 +249,12 @@ module tb_top;
     logic tx_rst_n, tx_in_valid, tx_out_ready;
     logic [DATA_W-1:0] tx_in_data;
 
-    valid_ready_m2s_t in_m2s;
-    valid_ready_s2m_t in_s2m;
-    req_ack_m2s_t     link_m2s;
-    req_ack_s2m_t     link_s2m;
-    rx_out_m2s_t      out_m2s;
-    rx_out_s2m_t      out_s2m;
+    valid_ready_m2s_t valid_ready_in_m2s;
+    valid_ready_s2m_t valid_ready_in_s2m;
+    req_ack_m2s_t     req_ack_link_m2s;
+    req_ack_s2m_t     req_ack_link_s2m;
+    rx_out_m2s_t      rx_out_m2s;
+    rx_out_s2m_t      rx_out_s2m;
 
     logic              mon_a_fire, mon_a_rst_n;
     logic [DATA_W-1:0] mon_in_data;
@@ -263,9 +275,9 @@ module tb_top;
         .clk_a        (clk_a),
         .clk_b        (clk_b),
         .drv_ready    (drv_ready),
-        .in_ready     (in_s2m.ready),
-        .rx_done      (out_m2s.rx_done),
-        .out_done     (out_m2s.out_done),
+        .in_ready     (valid_ready_in_s2m.ready),
+        .rx_done      (rx_out_m2s.rx_done),
+        .out_done     (rx_out_m2s.out_done),
         .tx_rst_n     (tx_rst_n),
         .tx_in_valid  (tx_in_valid),
         .tx_in_data   (tx_in_data),
@@ -278,30 +290,18 @@ module tb_top;
 
     tb_driver #(.DATA_W(DATA_W)) u_driver (.*);
 
-    sender #(
+    top #(
         .DATA_W(DATA_W),
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
-    ) u_sender (
-        .clk     (clk_a),
-        .rst_n   (rst_n),
-        .in_m2s  (in_m2s),
-        .in_s2m  (in_s2m),
-        .out_m2s (link_m2s),
-        .out_s2m (link_s2m)
-    );
-
-    receiver #(
-        .DATA_W(DATA_W),
-        .DEPTH (DEPTH),
-        .ADDR_W(ADDR_W)
-    ) u_receiver (
-        .clk     (clk_b),
-        .rst_n   (rst_n),
-        .in_m2s  (link_m2s),
-        .in_s2m  (link_s2m),
-        .out_m2s (out_m2s),
-        .out_s2m (out_s2m)
+    ) u_duv (
+        .clk_a              (clk_a),
+        .clk_b              (clk_b),
+        .rst_n              (rst_n),
+        .valid_ready_in_m2s (valid_ready_in_m2s),
+        .valid_ready_in_s2m (valid_ready_in_s2m),
+        .rx_out_m2s         (rx_out_m2s),
+        .rx_out_s2m         (rx_out_s2m)
     );
 
     tb_monitor #(.DATA_W(DATA_W)) u_monitor (.*);

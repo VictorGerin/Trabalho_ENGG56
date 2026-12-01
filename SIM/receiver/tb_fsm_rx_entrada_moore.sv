@@ -62,7 +62,7 @@ module tb_driver #(
     input  logic [ADDR_W:0]   tx_count,
     input  logic              tx_out_done,
     output logic              drv_ready,
-    output req_ack_m2s_t      in_m2s_sync,
+    output req_ack_m2s_t      req_ack_in_m2s_sync,
     output logic [ADDR_W:0]   count,
     output logic              out_done
 );
@@ -70,11 +70,11 @@ module tb_driver #(
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            in_m2s_sync <= '0;
+            req_ack_in_m2s_sync <= '0;
             count       <= '0;
             out_done    <= 1'b0;
         end else if (tx_valid) begin
-            in_m2s_sync.req <= tx_in_req;
+            req_ack_in_m2s_sync.req <= tx_in_req;
             count           <= tx_count;
             out_done        <= tx_out_done;
         end
@@ -89,8 +89,8 @@ module tb_monitor #(
 )(
     input  logic              clk,
     input  logic              rst_n,
-    input  req_ack_m2s_t      in_m2s_sync,
-    input  req_ack_s2m_t      in_s2m,
+    input  req_ack_m2s_t      req_ack_in_m2s_sync,
+    input  req_ack_s2m_t      req_ack_in_s2m,
     input  logic [ADDR_W:0]   count,
     input  logic              out_done,
     input  logic              wr_en,
@@ -107,10 +107,10 @@ module tb_monitor #(
     always_ff @(posedge clk) begin
         mon_valid    <= 1'b1;
         mon_rst_n    <= rst_n;
-        mon_in_req   <= in_m2s_sync.req;
+        mon_in_req   <= req_ack_in_m2s_sync.req;
         mon_count    <= count;
         mon_out_done <= out_done;
-        mon_in_ack   <= in_s2m.ack;
+        mon_in_ack   <= req_ack_in_s2m.ack;
         mon_wr_en    <= wr_en;
         mon_rx_done  <= rx_done;
     end
@@ -161,7 +161,7 @@ module tb_checker #(
                 pass_count++;
             end else begin
                 fail_count++;
-                $display("[FAIL] t=%0t req=%b cnt=%0d out_d=%b | DUT(ack=%b wr=%b rx_d=%b) EXP(ack=%b wr=%b rx_d=%b)",
+                $display("[FAIL] t=%0t req=%b cnt=%0d out_d=%b | duv(ack=%b wr=%b rx_d=%b) EXP(ack=%b wr=%b rx_d=%b)",
                          $time, mon_in_req, mon_count, mon_out_done,
                          mon_in_ack, mon_wr_en, mon_rx_done,
                          exp_in_ack[0], exp_wr_en[0], exp_rx_done[0]);
@@ -195,8 +195,8 @@ module tb_fsm_rx_entrada_moore;
     logic              tx_out_done;
     logic              gen_done;
 
-    req_ack_m2s_t      in_m2s_sync;
-    req_ack_s2m_t      in_s2m;
+    req_ack_m2s_t      req_ack_in_m2s_sync;
+    req_ack_s2m_t      req_ack_in_s2m;
     logic [ADDR_W:0]   count;
     logic              out_done;
     logic              wr_en;
@@ -222,7 +222,7 @@ module tb_fsm_rx_entrada_moore;
     fsm_rx_entrada_moore #(
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
-    ) dut (.*);
+    ) duv (.*);
 
     tb_monitor #(.ADDR_W(ADDR_W)) u_monitor (.*);
     tb_checker #(.ADDR_W(ADDR_W)) u_checker (.*);

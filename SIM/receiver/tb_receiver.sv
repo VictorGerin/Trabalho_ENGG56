@@ -92,19 +92,19 @@ module tb_driver #(
     input  logic [DATA_W-1:0] tx_in_data,
     input  logic              tx_out_ready,
     output logic              drv_ready,
-    output req_ack_m2s_t      in_m2s,
-    output rx_out_s2m_t       out_s2m
+    output req_ack_m2s_t      req_ack_in_m2s,
+    output rx_out_s2m_t       rx_out_s2m
 );
     assign drv_ready = rst_n;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            in_m2s  <= '0;
-            out_s2m <= '0;
+            req_ack_in_m2s  <= '0;
+            rx_out_s2m <= '0;
         end else begin
-            in_m2s.req        <= tx_in_req;
-            in_m2s.data       <= tx_in_data;
-            out_s2m.out_ready <= tx_out_ready;
+            req_ack_in_m2s.req        <= tx_in_req;
+            req_ack_in_m2s.data       <= tx_in_data;
+            rx_out_s2m.out_ready <= tx_out_ready;
         end
     end
 endmodule
@@ -117,10 +117,10 @@ module tb_monitor #(
 )(
     input  logic              clk,
     input  logic              rst_n,
-    input  req_ack_m2s_t      in_m2s,
-    input  req_ack_s2m_t      in_s2m,
-    input  rx_out_m2s_t       out_m2s,
-    input  rx_out_s2m_t       out_s2m,
+    input  req_ack_m2s_t      req_ack_in_m2s,
+    input  req_ack_s2m_t      req_ack_in_s2m,
+    input  rx_out_m2s_t       rx_out_m2s,
+    input  rx_out_s2m_t       rx_out_s2m,
     output logic              mon_valid,
     output logic              mon_rst_n,
     output logic              mon_in_ack,
@@ -132,11 +132,11 @@ module tb_monitor #(
     always_ff @(posedge clk) begin
         mon_valid     <= 1'b1;
         mon_rst_n     <= rst_n;
-        mon_in_ack    <= in_s2m.ack;
-        mon_in_data   <= in_m2s.data;
-        mon_out_valid <= out_m2s.out_valid;
-        mon_out_ready <= out_s2m.out_ready;
-        mon_data_out  <= out_m2s.data_out;
+        mon_in_ack    <= req_ack_in_s2m.ack;
+        mon_in_data   <= req_ack_in_m2s.data;
+        mon_out_valid <= rx_out_m2s.out_valid;
+        mon_out_ready <= rx_out_s2m.out_ready;
+        mon_data_out  <= rx_out_m2s.data_out;
     end
 endmodule
 
@@ -180,7 +180,7 @@ module tb_checker #(
                     pass_count++;
                 end else begin
                     fail_count++;
-                    $display("[DATA FAIL] t=%0t | DUT=%h EXP=%h", $time, mon_data_out, exp_data[DATA_W-1:0]);
+                    $display("[DATA FAIL] t=%0t | duv=%h EXP=%h", $time, mon_data_out, exp_data[DATA_W-1:0]);
                 end
             end
         end
@@ -212,10 +212,10 @@ module tb_receiver;
     logic              tx_out_ready;
     logic              gen_done;
 
-    req_ack_m2s_t      in_m2s;
-    req_ack_s2m_t      in_s2m;
-    rx_out_m2s_t       out_m2s;
-    rx_out_s2m_t       out_s2m;
+    req_ack_m2s_t      req_ack_in_m2s;
+    req_ack_s2m_t      req_ack_in_s2m;
+    rx_out_m2s_t       rx_out_m2s;
+    rx_out_s2m_t       rx_out_s2m;
 
     logic              mon_valid;
     logic              mon_rst_n;
@@ -232,9 +232,9 @@ module tb_receiver;
         .clk          (clk),
         .rst_n        (rst_n),
         .drv_ready    (drv_ready),
-        .in_ack       (in_s2m.ack),
-        .rx_done      (out_m2s.rx_done),
-        .out_done     (out_m2s.out_done),
+        .in_ack       (req_ack_in_s2m.ack),
+        .rx_done      (rx_out_m2s.rx_done),
+        .out_done     (rx_out_m2s.out_done),
         .tx_in_req    (tx_in_req),
         .tx_in_data   (tx_in_data),
         .tx_out_ready (tx_out_ready),
@@ -247,7 +247,7 @@ module tb_receiver;
         .DATA_W(DATA_W),
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
-    ) dut (.*);
+    ) duv (.*);
 
     tb_monitor #(.DATA_W(DATA_W)) u_monitor (.*);
     tb_checker #(.DATA_W(DATA_W)) u_checker (.*);

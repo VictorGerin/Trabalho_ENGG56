@@ -74,7 +74,7 @@ module tb_generator #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 2. DRIVER: converte transações do Generator em sinais de entrada do DUT
+// 2. DRIVER: converte transações do Generator em sinais de entrada do duv
 // -----------------------------------------------------------------------------
 module tb_driver #(
     parameter int DATA_W = 16
@@ -106,7 +106,7 @@ module tb_driver #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 3. MONITOR: observa passivamente os pinos do DUT e repassa ao Checker
+// 3. MONITOR: observa passivamente os pinos do duv e repassa ao Checker
 // -----------------------------------------------------------------------------
 module tb_monitor #(
     parameter int DATA_W = 16
@@ -149,7 +149,7 @@ module tb_monitor #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 4. CHECKER (Scoreboard): obtém sinais do padrão ouro via VPI e compara com DUT
+// 4. CHECKER (Scoreboard): obtém sinais do padrão ouro via VPI e compara com duv
 // -----------------------------------------------------------------------------
 module tb_checker #(
     parameter int DATA_W = 16
@@ -184,7 +184,7 @@ module tb_checker #(
                 pass_count++;
             end else begin
                 fail_count++;
-                $display("[FAIL] t=%0t in_v=%0b in_d=%h ack=%0b | DUT(rdy=%0b req=%0b d=%h) EXP(rdy=%0b req=%0b d=%h)",
+                $display("[FAIL] t=%0t in_v=%0b in_d=%h ack=%0b | duv(rdy=%0b req=%0b d=%h) EXP(rdy=%0b req=%0b d=%h)",
                          $time, mon_in_valid, mon_in_data, mon_out_ack,
                          mon_in_ready, mon_out_req, mon_out_data,
                          exp_in_ready[0], exp_out_req[0], exp_out_data[DATA_W-1:0]);
@@ -234,29 +234,29 @@ module tb_sender;
     tb_generator #(.DATA_W(DATA_W)) u_generator (.done(gen_done), .*);
     tb_driver    #(.DATA_W(DATA_W)) u_driver    (.*);
 
-    valid_ready_m2s_t in_m2s;
-    valid_ready_s2m_t in_s2m;
-    req_ack_m2s_t     out_m2s;
-    req_ack_s2m_t     out_s2m;
+    valid_ready_m2s_t valid_ready_in_m2s;
+    valid_ready_s2m_t valid_ready_in_s2m;
+    req_ack_m2s_t     req_ack_out_m2s;
+    req_ack_s2m_t     req_ack_out_s2m;
 
-    assign in_m2s.valid = in_valid;
-    assign in_ready     = in_s2m.ready;
-    assign in_m2s.data  = in_data;
-    assign out_req      = out_m2s.req;
-    assign out_s2m.ack  = out_ack;
-    assign out_data     = out_m2s.data;
+    assign valid_ready_in_m2s.valid = in_valid;
+    assign in_ready     = valid_ready_in_s2m.ready;
+    assign valid_ready_in_m2s.data  = in_data;
+    assign out_req      = req_ack_out_m2s.req;
+    assign req_ack_out_s2m.ack  = out_ack;
+    assign out_data     = req_ack_out_m2s.data;
 
     sender #(
         .DATA_W(DATA_W),
         .DEPTH (DEPTH),
         .ADDR_W(ADDR_W)
-    ) dut (
+    ) duv (
         .clk     (clk),
         .rst_n   (rst_n),
-        .in_m2s  (in_m2s),
-        .in_s2m  (in_s2m),
-        .out_m2s (out_m2s),
-        .out_s2m (out_s2m)
+        .valid_ready_in_m2s  (valid_ready_in_m2s),
+        .valid_ready_in_s2m  (valid_ready_in_s2m),
+        .req_ack_out_m2s (req_ack_out_m2s),
+        .req_ack_out_s2m (req_ack_out_s2m)
     );
 
     tb_monitor #(.DATA_W(DATA_W)) u_monitor (.*);

@@ -9,12 +9,12 @@ module receiver #(
     input  logic         rst_n,
 
     // Barramento de entrada REQ / ACK (vindo do sender)
-    input  req_ack_m2s_t in_m2s,
-    output req_ack_s2m_t in_s2m,
+    input  req_ack_m2s_t req_ack_in_m2s,
+    output req_ack_s2m_t req_ack_in_s2m,
 
     // Barramento de saída VALID / READY + controle
-    output rx_out_m2s_t  out_m2s,
-    input  rx_out_s2m_t  out_s2m
+    output rx_out_m2s_t  rx_out_m2s,
+    input  rx_out_s2m_t  rx_out_s2m
 );
     // Memória BRAM interna (16 palavras de 16 bits)
     logic [DATA_W-1:0] bram [0:DEPTH-1];
@@ -26,19 +26,19 @@ module receiver #(
     logic wr_en;
     logic dec;
 
-    // Sincronizador de 2 estágios para in_m2s.req
+    // Sincronizador de 2 estágios para req_ack_in_m2s.req
     logic         in_req_ff1;
-    req_ack_m2s_t in_m2s_sync;
+    req_ack_m2s_t req_ack_in_m2s_sync;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             in_req_ff1       <= 1'b0;
-            in_m2s_sync.req  <= 1'b0;
-            in_m2s_sync.data <= '0;
+            req_ack_in_m2s_sync.req  <= 1'b0;
+            req_ack_in_m2s_sync.data <= '0;
         end else begin
-            in_req_ff1       <= in_m2s.req;
-            in_m2s_sync.req  <= in_req_ff1;
-            in_m2s_sync.data <= in_m2s.data;
+            in_req_ff1       <= req_ack_in_m2s.req;
+            req_ack_in_m2s_sync.req  <= in_req_ff1;
+            req_ack_in_m2s_sync.data <= req_ack_in_m2s.data;
         end
     end
 
@@ -55,12 +55,12 @@ module receiver #(
     ) u_fsm_rx_in (
         .clk         (clk),
         .rst_n       (rst_n),
-        .in_m2s_sync (in_m2s_sync),
-        .in_s2m      (in_s2m),
+        .req_ack_in_m2s_sync (req_ack_in_m2s_sync),
+        .req_ack_in_s2m      (req_ack_in_s2m),
         .count       (count),
-        .out_done    (out_m2s.out_done),
+        .out_done    (rx_out_m2s.out_done),
         .wr_en       (wr_en),
-        .rx_done     (out_m2s.rx_done)
+        .rx_done     (rx_out_m2s.rx_done)
     );
 
     fsm_rx_saida_moore #(
@@ -69,14 +69,14 @@ module receiver #(
     ) u_fsm_rx_out (
         .clk          (clk),
         .rst_n        (rst_n),
-        .rx_done      (out_m2s.rx_done),
-        .out_s2m      (out_s2m),
+        .rx_done      (rx_out_m2s.rx_done),
+        .rx_out_s2m      (rx_out_s2m),
         .count        (count),
         .bram_rd_data (bram_rd_data),
-        .out_valid    (out_m2s.out_valid),
-        .out_done     (out_m2s.out_done),
+        .out_valid    (rx_out_m2s.out_valid),
+        .out_done     (rx_out_m2s.out_done),
         .dec          (dec),
-        .data_out     (out_m2s.data_out)
+        .data_out     (rx_out_m2s.data_out)
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
@@ -91,7 +91,7 @@ module receiver #(
                 count <= count - 5'd1;
 
             if (wr_en) begin
-                bram[wr_ptr] <= in_m2s.data;
+                bram[wr_ptr] <= req_ack_in_m2s.data;
                 wr_ptr       <= wr_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
             end
 

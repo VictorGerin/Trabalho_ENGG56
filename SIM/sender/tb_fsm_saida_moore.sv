@@ -56,7 +56,7 @@ module tb_generator #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 2. DRIVER: converte transações do Generator em sinais de entrada do DUT
+// 2. DRIVER: converte transações do Generator em sinais de entrada do duv
 // -----------------------------------------------------------------------------
 module tb_driver #(
     parameter int DATA_W = 16,
@@ -93,7 +93,7 @@ module tb_driver #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 3. MONITOR: observa passivamente os pinos do DUT e repassa ao Checker
+// 3. MONITOR: observa passivamente os pinos do duv e repassa ao Checker
 // -----------------------------------------------------------------------------
 module tb_monitor #(
     parameter int DATA_W = 16,
@@ -145,7 +145,7 @@ module tb_monitor #(
 endmodule
 
 // -----------------------------------------------------------------------------
-// 4. CHECKER (Scoreboard): obtém sinais do padrão ouro via VPI e compara com DUT
+// 4. CHECKER (Scoreboard): obtém sinais do padrão ouro via VPI e compara com duv
 // -----------------------------------------------------------------------------
 module tb_checker #(
     parameter int DATA_W = 16,
@@ -185,7 +185,7 @@ module tb_checker #(
                 pass_count++;
             end else begin
                 fail_count++;
-                $display("[FAIL] t=%0t ack=%0b cnt=%0d ncnt=%0d | DUT(req=%0b dec=%0b rd=%0b data=%h) EXP(req=%0b dec=%0b rd=%0b data=%h)",
+                $display("[FAIL] t=%0t ack=%0b cnt=%0d ncnt=%0d | duv(req=%0b dec=%0b rd=%0b data=%h) EXP(req=%0b dec=%0b rd=%0b data=%h)",
                          $time, mon_out_ack, mon_count, mon_next_count,
                          mon_out_req, mon_dec, mon_rd_en, mon_out_data,
                          exp_out_req[0], exp_dec[0], exp_rd_en[0], exp_out_data[DATA_W-1:0]);
@@ -239,7 +239,7 @@ module tb_fsm_saida_moore;
     tb_generator #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_generator (.done(gen_done), .*);
     tb_driver    #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_driver    (.*);
 
-    fsm_saida_moore #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) dut (
+    fsm_saida_moore #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) duv (
         .clk          (clk),
         .rst_n        (rst_n),
         .out_ack      (out_ack),
