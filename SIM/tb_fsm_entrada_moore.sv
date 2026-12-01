@@ -153,7 +153,7 @@ module tb_checker #(
         exp_wr_en    = exp_inc;
     end
 
-    always_ff @(posedge clk or negedge rst_n) begin
+    always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             ref_state  <= WR_ACCEPT;
             pass_count <= 0;
@@ -213,7 +213,7 @@ module tb_fsm_entrada_moore;
     initial clk = 1'b0;
     always #5 clk = ~clk;
 
-    tb_sender #(.ADDR_W(ADDR_W)) u_sender (.*);
+    tb_sender #(.ADDR_W(ADDR_W)) u_sender (.done(sender_done), .*);
     tb_driver #(.ADDR_W(ADDR_W)) u_driver (.*);
 
     fsm_entrada_moore #(.ADDR_W(ADDR_W)) dut (
@@ -249,3 +249,4 @@ module tb_fsm_entrada_moore;
         $finish;
     end
 endmodule
+
