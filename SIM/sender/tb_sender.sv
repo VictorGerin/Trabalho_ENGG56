@@ -130,15 +130,12 @@ module tb_driver #(
             // VALID fica alto até o handshake (palavras >= 16 devem ficar bloqueadas)
             lim    = (i < BLOCK) ? 20000 : 30;
             waited = 0;
-            acc    = in_ready;           // READY estável da descida até a próxima subida
-            @(posedge clk);
-            waited++;
-            while (!acc && waited < lim) begin
-                @(negedge clk);
-                acc = in_ready;
-                @(posedge clk);
+            do begin
+                if (waited > 0) @(negedge clk);   // da 2ª vez em diante: volta para a descida
+                acc = in_ready;                   // READY estável da descida até a próxima subida
+                @(posedge clk);                   // borda em que o DUV amostra o handshake
                 waited++;
-            end
+            end while (!acc && waited < lim);
             if (acc) begin
                 in_acc++;
             end else if (i < BLOCK) begin
