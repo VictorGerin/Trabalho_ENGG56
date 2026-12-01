@@ -35,7 +35,103 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 
 ---
 
-## 4. Testbenches e Modelos Ouro VPI (`SIM/`)
+## 4. Máquinas de Estados (Moore)
+
+### 4.1 Sender — Entrada (`RTL/sender/fsm_entrada_moore.sv`)
+
+**Tabela de Transições**
+
+| Estado Atual | Condição | Próximo Estado |
+|---|---|---|
+| `WR_ACCEPT` | `inc && (next_count == DEPTH)` | `WR_FULL` |
+| `WR_ACCEPT` | Caso contrário | `WR_ACCEPT` |
+| `WR_FULL` | `next_count < DEPTH` | `WR_ACCEPT` |
+| `WR_FULL` | Caso contrário | `WR_FULL` |
+
+**Tabela de Saídas (Moore)**
+
+| Estado | `valid_ready_in_s2m.ready` |
+|---|---|
+| `WR_ACCEPT` | `1` |
+| `WR_FULL` | `0` |
+
+*(Sinais de controle: `inc = (state == WR_ACCEPT) && valid_ready_in_m2s.valid`, `wr_en = inc`.)*
+
+---
+
+### 4.2 Sender — Saída (`RTL/sender/fsm_saida_moore.sv`)
+
+**Tabela de Transições**
+
+| Estado Atual | Condição | Próximo Estado |
+|---|---|---|
+| `RD_IDLE` | `count > 0` | `RD_REQ` |
+| `RD_IDLE` | `count == 0` | `RD_IDLE` |
+| `RD_REQ` | `dec` (`req_ack_out_s2m_sync.ack && count > 0`) | `RD_WAIT_ACK_LOW` |
+| `RD_REQ` | `!dec` | `RD_REQ` |
+| `RD_WAIT_ACK_LOW` | `!req_ack_out_s2m_sync.ack && (count > 0)` | `RD_REQ` |
+| `RD_WAIT_ACK_LOW` | `!req_ack_out_s2m_sync.ack && (count == 0)` | `RD_IDLE` |
+| `RD_WAIT_ACK_LOW` | `req_ack_out_s2m_sync.ack` | `RD_WAIT_ACK_LOW` |
+
+**Tabela de Saídas (Moore)**
+
+| Estado | `req_ack_out_m2s.req` | `req_ack_out_m2s.data` |
+|---|---|---|
+| `RD_IDLE` | `0` | `out_data_reg` |
+| `RD_REQ` | `1` | `out_data_reg` |
+| `RD_WAIT_ACK_LOW` | `0` | `out_data_reg` |
+
+---
+
+### 4.3 Receiver — Entrada (`RTL/receiver/fsm_rx_entrada_moore.sv`)
+
+**Tabela de Transições**
+
+| Estado Atual | Condição | Próximo Estado |
+|---|---|---|
+| `RX_WAIT_REQ` | `req_ack_in_m2s_sync.req && (count < DEPTH)` | `RX_WRITE` |
+| `RX_WAIT_REQ` | Caso contrário | `RX_WAIT_REQ` |
+| `RX_WRITE` | Incondicional | `RX_ACK` |
+| `RX_ACK` | `!req_ack_in_m2s_sync.req && (count == DEPTH)` | `RX_DONE_ST` |
+| `RX_ACK` | `!req_ack_in_m2s_sync.req && (count < DEPTH)` | `RX_WAIT_REQ` |
+| `RX_ACK` | `req_ack_in_m2s_sync.req` | `RX_ACK` |
+| `RX_DONE_ST` | `out_done` | `RX_WAIT_REQ` |
+| `RX_DONE_ST` | `!out_done` | `RX_DONE_ST` |
+
+**Tabela de Saídas (Moore)**
+
+| Estado | `req_ack_in_s2m.ack` | `wr_en` | `rx_done` |
+|---|---|---|---|
+| `RX_WAIT_REQ` | `0` | `0` | `0` |
+| `RX_WRITE` | `0` | `1` | `0` |
+| `RX_ACK` | `1` | `0` | `0` |
+| `RX_DONE_ST` | `0` | `0` | `1` |
+
+---
+
+### 4.4 Receiver — Saída (`RTL/receiver/fsm_rx_saida_moore.sv`)
+
+**Tabela de Transições**
+
+| Estado Atual | Condição | Próximo Estado |
+|---|---|---|
+| `TX_IDLE` | `rx_done && (count > 0)` | `TX_VALID` |
+| `TX_IDLE` | Caso contrário | `TX_IDLE` |
+| `TX_VALID` | `dec && (count == 1)` | `TX_DONE` |
+| `TX_VALID` | Caso contrário | `TX_VALID` |
+| `TX_DONE` | Incondicional | `TX_IDLE` |
+
+**Tabela de Saídas (Moore)**
+
+| Estado | `out_valid` | `out_done` |
+|---|---|---|
+| `TX_IDLE` | `0` | `0` |
+| `TX_VALID` | `1` | `0` |
+| `TX_DONE` | `0` | `1` |
+
+---
+
+## 5. Testbenches e Modelos Ouro VPI (`SIM/`)
 
 Todos os testbenches seguem a metodologia **CI-Brasil** (`Generator -> Driver -> DUV -> Monitor -> Checker`) com modelos ouro comportamentais em C via VPI:
 
