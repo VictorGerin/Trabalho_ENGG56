@@ -7,37 +7,37 @@ FLAGS = -g2012
 
 all: run
 
-# 1. FSM Entrada
-SIM/golden_entrada.vpi: SIM/golden_entrada.c
-	cd SIM && $(IVERILOG_VPI) golden_entrada.c
+# 1. FSM Entrada (Sender)
+SIM/sender/golden_entrada.vpi: SIM/sender/golden_entrada.c
+	cd SIM/sender && $(IVERILOG_VPI) golden_entrada.c
 
-SIM/tb_fsm_entrada_moore.vvp: RTL/fsm_entrada_moore.v SIM/tb_fsm_entrada_moore.sv
+SIM/sender/tb_fsm_entrada_moore.vvp: RTL/sender/fsm_entrada_moore.v SIM/sender/tb_fsm_entrada_moore.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
-run_entrada: SIM/golden_entrada.vpi SIM/tb_fsm_entrada_moore.vvp
-	$(VVP) -MSIM -mgolden_entrada SIM/tb_fsm_entrada_moore.vvp
+run_entrada: SIM/sender/golden_entrada.vpi SIM/sender/tb_fsm_entrada_moore.vvp
+	$(VVP) -MSIM/sender -mgolden_entrada SIM/sender/tb_fsm_entrada_moore.vvp
 
-# 2. FSM Saida
-SIM/golden_saida.vpi: SIM/golden_saida.c
-	cd SIM && $(IVERILOG_VPI) golden_saida.c
+# 2. FSM Saida (Sender)
+SIM/sender/golden_saida.vpi: SIM/sender/golden_saida.c
+	cd SIM/sender && $(IVERILOG_VPI) golden_saida.c
 
-SIM/tb_fsm_saida_moore.vvp: RTL/fsm_saida_moore.v SIM/tb_fsm_saida_moore.sv
+SIM/sender/tb_fsm_saida_moore.vvp: RTL/sender/fsm_saida_moore.v SIM/sender/tb_fsm_saida_moore.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
-run_saida: SIM/golden_saida.vpi SIM/tb_fsm_saida_moore.vvp
-	$(VVP) -MSIM -mgolden_saida SIM/tb_fsm_saida_moore.vvp
+run_saida: SIM/sender/golden_saida.vpi SIM/sender/tb_fsm_saida_moore.vvp
+	$(VVP) -MSIM/sender -mgolden_saida SIM/sender/tb_fsm_saida_moore.vvp
 
 # 3. Sender (Top)
-SIM/golden_sender.vpi: SIM/golden_sender.c
-	cd SIM && $(IVERILOG_VPI) golden_sender.c
+SIM/sender/golden_sender.vpi: SIM/sender/golden_sender.c
+	cd SIM/sender && $(IVERILOG_VPI) golden_sender.c
 
-SIM/tb_sender.vvp: RTL/fsm_entrada_moore.v RTL/fsm_saida_moore.v RTL/sender.v SIM/tb_sender.sv
+SIM/sender/tb_sender.vvp: RTL/sender/fsm_entrada_moore.v RTL/sender/fsm_saida_moore.v RTL/sender/sender.v SIM/sender/tb_sender.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
-run_sender: SIM/golden_sender.vpi SIM/tb_sender.vvp
-	$(VVP) -MSIM -mgolden_sender SIM/tb_sender.vvp
+run_sender: SIM/sender/golden_sender.vpi SIM/sender/tb_sender.vvp
+	$(VVP) -MSIM/sender -mgolden_sender SIM/sender/tb_sender.vvp
 
 run: run_entrada run_saida run_sender
 
 clean:
-	rm -f SIM/*.vpi SIM/*.o SIM/*.vvp SIM/*.vcd
+	rm -f SIM/*.vpi SIM/*.o SIM/*.vvp SIM/*.vcd SIM/*/*.vpi SIM/*/*.o SIM/*/*.vvp SIM/*/*.vcd
