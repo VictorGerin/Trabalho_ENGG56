@@ -21,20 +21,95 @@ Ambos os blocos seguem a mesma arquitetura simétrica com separação entre **ca
 ## 2. Máquinas de Estado (FSMs de Moore)
 
 ### 2.1 Sender — Entrada (`RTL/sender/fsm_entrada_moore.sv`)
-- **Estados:** `WR_IDLE` → `WR_ACCEPT` → `WR_DONE`
-- **Comportamento:** após reset fica 1 ciclo em `WR_IDLE` (`in_ready = 0`), entra em `WR_ACCEPT` (`in_ready = 1`) e aceita exatamente `DEPTH = 16` palavras (`wr_en = (state == WR_ACCEPT) && in_valid`). Ao aceitar a 16ª palavra (`wr_total == DEPTH - 1`), vai para `WR_DONE` e mantém `in_ready = 0` até o próximo reset.
+
+Aceita exatamente `DEPTH = 16` palavras por ciclo de reset (`wr_total` incrementa a cada `wr_en` e zera no reset).
+
+| Estado Atual | Condição de Transição | Próximo Estado |
+|---|---|---|
+| `WR_IDLE` (reset) | Próxima borda de `clk` | `WR_ACCEPT` |
+| `WR_ACCEPT` | `wr_en && (wr_total == DEPTH - 1)` (16ª palavra) | `WR_DONE` |
+| `WR_ACCEPT` | Caso contrário | `WR_ACCEPT` |
+| `WR_DONE` | Permanece até o próximo reset | `WR_DONE` |
+
+**Saídas:**
+
+| Estado | `in_ready` (Moore) | `wr_en` (controle) |
+|---|---|---|
+| `WR_IDLE` | `0` | `0` |
+| `WR_ACCEPT` | `1` | `in_valid` |
+| `WR_DONE` | `0` | `0` |
+
+---
 
 ### 2.2 Sender — Saída (`RTL/sender/fsm_saida_moore.sv`)
-- **Estados:** `RD_IDLE` → `RD_REQ` → `RD_WAIT_ACK_LOW`
-- **Comportamento:** quando `count > 0`, ativa `load_data` e vai para `RD_REQ` (`out_req = 1`). Ao receber `out_ack_sync = 1` com `count > 0`, gera `rd_en = 1` e vai para `RD_WAIT_ACK_LOW` (`out_req = 0`). Quando `out_ack_sync = 0`, carrega a próxima palavra (`load_data = 1` → `RD_REQ`) se `count > 0`, ou retorna a `RD_IDLE`.
+
+Protocolo `REQ/ACK` de 4 fases. `rd_en = (state == RD_REQ) && out_ack_sync && (count > 0)`.
+
+| Estado Atual | Condição de Transição | Próximo Estado | `load_data` |
+|---|---|---|---|
+| `RD_IDLE` (reset) | `count > 0` | `RD_REQ` | `1` |
+| `RD_IDLE` | `count == 0` | `RD_IDLE` | `0` |
+| `RD_REQ` | `rd_en` (`out_ack_sync && count > 0`) | `RD_WAIT_ACK_LOW` | `0` |
+| `RD_REQ` | `!rd_en` | `RD_REQ` | `0` |
+| `RD_WAIT_ACK_LOW` | `!out_ack_sync && (count > 0)` | `RD_REQ` | `1` |
+| `RD_WAIT_ACK_LOW` | `!out_ack_sync && (count == 0)` | `RD_IDLE` | `0` |
+| `RD_WAIT_ACK_LOW` | `out_ack_sync` | `RD_WAIT_ACK_LOW` | `0` |
+
+**Saída de Moore:**
+
+| Estado | `out_req` |
+|---|---|
+| `RD_IDLE` | `0` |
+| `RD_REQ` | `1` |
+| `RD_WAIT_ACK_LOW` | `0` |
+
+---
 
 ### 2.3 Receiver — Entrada (`RTL/receiver/fsm_rx_entrada_moore.sv`)
-- **Estados:** `RX_WAIT_REQ` → `RX_WRITE` → `RX_ACK` → `RX_DONE_ST`
-- **Comportamento:** ao detectar `in_req_sync = 1` com `count < DEPTH`, passa por `RX_WRITE` (`wr_en = 1`) e entra em `RX_ACK` (`in_ack = 1`). Quando `in_req_sync = 0`, vai para `RX_DONE_ST` (`rx_done = 1`, mantido até o reset) se `count == DEPTH`, ou volta a `RX_WAIT_REQ`.
+
+Recebe 16 palavras via `REQ/ACK` de 4 fases (usando `in_req_sync` após sincronizador de 2 FFs).
+
+| Estado Atual | Condição de Transição | Próximo Estado |
+|---|---|---|
+| `RX_WAIT_REQ` (reset) | `in_req_sync && (count < DEPTH)` | `RX_WRITE` |
+| `RX_WAIT_REQ` | Caso contrário | `RX_WAIT_REQ` |
+| `RX_WRITE` | Incondicional (1 ciclo) | `RX_ACK` |
+| `RX_ACK` | `!in_req_sync && (count == DEPTH)` | `RX_DONE_ST` |
+| `RX_ACK` | `!in_req_sync && (count < DEPTH)` | `RX_WAIT_REQ` |
+| `RX_ACK` | `in_req_sync` | `RX_ACK` |
+| `RX_DONE_ST` | Permanece até o próximo reset | `RX_DONE_ST` |
+
+**Saídas de Moore:**
+
+| Estado | `in_ack` | `wr_en` | `rx_done` |
+|---|---|---|---|
+| `RX_WAIT_REQ` | `0` | `0` | `0` |
+| `RX_WRITE` | `0` | `1` | `0` |
+| `RX_ACK` | `1` | `0` | `0` |
+| `RX_DONE_ST` | `0` | `0` | `1` |
+
+---
 
 ### 2.4 Receiver — Saída (`RTL/receiver/fsm_rx_saida_moore.sv`)
-- **Estados:** `TX_IDLE` → `TX_VALID` → `TX_DONE`
-- **Comportamento:** quando `rx_done = 1` e `count > 0`, ativa `load_data` e entra em `TX_VALID` (`out_valid = 1`). A cada transferência (`rd_en = (state == TX_VALID) && out_ready && (count > 0)`), pré-carrega a próxima palavra (`load_data = 1` se `count > 1`). Na última palavra (`rd_en && count == 1`), vai para `TX_DONE` (`out_done = 1` por 1 ciclo) e retorna a `TX_IDLE`.
+
+Drena as 16 palavras via `VALID/READY` após `rx_done`. `rd_en = (state == TX_VALID) && out_ready && (count > 0)`.
+
+| Estado Atual | Condição de Transição | Próximo Estado | `load_data` |
+|---|---|---|---|
+| `TX_IDLE` (reset) | `rx_done && (count > 0)` | `TX_VALID` | `1` |
+| `TX_IDLE` | Caso contrário | `TX_IDLE` | `0` |
+| `TX_VALID` | `rd_en && (count == 1)` (última palavra) | `TX_DONE` | `0` |
+| `TX_VALID` | `rd_en && (count > 1)` | `TX_VALID` | `1` |
+| `TX_VALID` | `!rd_en` | `TX_VALID` | `0` |
+| `TX_DONE` | Incondicional (pulso de 1 ciclo) | `TX_IDLE` | `0` |
+
+**Saídas de Moore:**
+
+| Estado | `out_valid` | `out_done` |
+|---|---|---|
+| `TX_IDLE` | `0` | `0` |
+| `TX_VALID` | `1` | `0` |
+| `TX_DONE` | `0` | `1` |
 
 ---
 
