@@ -3,7 +3,6 @@
 #      make -C PHYSICAL -f Makefile.physical PLATFORM=sky130hd  finish
 
 ORFS_FLOW ?= $(HOME)/OpenROAD-flow-scripts/flow
-OPENROAD  ?= /home/asic/OpenROAD-flow-scripts/tools/install/OpenROAD/bin/openroad
 PLATFORM  ?= nangate45
 
 PROJECT_DIR  = /home/asic/ENGG56/Trabalho_ENGG56
@@ -47,7 +46,7 @@ finish: check
 gui:
 	@ODB=$$(find "$(PHYSICAL_DIR)/results" -type f -name "*.odb" -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n 1 | cut -d' ' -f2-); \
 	if [ -z "$$ODB" ]; then echo "Erro: nenhum ODB encontrado em $(PHYSICAL_DIR)/results"; exit 1; fi; \
-	QT_QPA_PLATFORM=xcb "$(OPENROAD)" -gui "$$ODB"
+	$(HOME)/openroad_wrapper.sh "$$ODB"
 
 reports:
 	@find "$(PHYSICAL_DIR)/reports" -type f -name "*.rpt" | sort
