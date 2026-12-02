@@ -28,7 +28,7 @@ module receiver #(
     logic [ADDR_W:0]   count;
 
     logic wr_en;
-    logic dec;
+    logic rd_en;
 
     // Sincronizador de 2 estágios para in_req
     logic in_req_ff1;
@@ -44,11 +44,11 @@ module receiver #(
         end
     end
 
-    // Endereço efetivo de leitura para pré-buscar o próximo dado quando dec == 1
+    // Endereço efetivo de leitura para pré-buscar o próximo dado quando rd_en == 1
     logic [ADDR_W-1:0] eff_rd_addr;
     logic [DATA_W-1:0] bram_rd_data;
 
-    assign eff_rd_addr  = dec ? (rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1}) : rd_ptr;
+    assign eff_rd_addr  = rd_en ? (rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1}) : rd_ptr;
     assign bram_rd_data = bram[eff_rd_addr];
 
     fsm_rx_entrada_moore #(
@@ -76,7 +76,7 @@ module receiver #(
         .bram_rd_data (bram_rd_data),
         .out_valid    (out_valid),
         .out_done     (out_done),
-        .dec          (dec),
+        .rd_en          (rd_en),
         .data_out     (data_out)
     );
 
@@ -86,9 +86,9 @@ module receiver #(
             rd_ptr <= '0;
             count  <= '0;
         end else begin
-            if (wr_en && !dec)
+            if (wr_en && !rd_en)
                 count <= count + 5'd1;
-            else if (!wr_en && dec)
+            else if (!wr_en && rd_en)
                 count <= count - 5'd1;
 
             if (wr_en) begin
@@ -96,7 +96,7 @@ module receiver #(
                 wr_ptr       <= wr_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
             end
 
-            if (dec) begin
+            if (rd_en) begin
                 rd_ptr <= rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
             end
         end

@@ -35,18 +35,18 @@ static PLI_INT32 golden_saida_calltf(PLI_BYTE8 *user_data) {
     int bram_rd_data = get_int_arg(arg_iter);
 
     int exp_out_req  = 0;
-    int exp_dec      = 0;
+    int exp_rd_en      = 0;
     int exp_out_data = 0;
 
     if (!rst_n) {
         golden_state    = RD_IDLE;
         golden_out_data = 0;
         exp_out_req     = 0;
-        exp_dec         = 0;
+        exp_rd_en         = 0;
         exp_out_data    = 0;
     } else {
         exp_out_req  = (golden_state == RD_REQ) ? 1 : 0;
-        exp_dec      = (golden_state == RD_REQ) && out_ack && (count > 0) ? 1 : 0;
+        exp_rd_en      = (golden_state == RD_REQ) && out_ack && (count > 0) ? 1 : 0;
         exp_out_data = golden_out_data;
 
         int next_state = golden_state;
@@ -58,7 +58,7 @@ static PLI_INT32 golden_saida_calltf(PLI_BYTE8 *user_data) {
                 load_data  = 1;
             }
         } else if (golden_state == RD_REQ) {
-            if (exp_dec) next_state = RD_WAIT_ACK_LOW;   /* fase 2: ACK=1 */
+            if (exp_rd_en) next_state = RD_WAIT_ACK_LOW;   /* fase 2: ACK=1 */
         } else { /* RD_WAIT_ACK_LOW: fase 4, espera ACK=0 */
             if (!out_ack) {
                 if (count > 0) { next_state = RD_REQ; load_data = 1; }
@@ -73,7 +73,7 @@ static PLI_INT32 golden_saida_calltf(PLI_BYTE8 *user_data) {
     }
 
     put_int_arg(arg_iter, exp_out_req);
-    put_int_arg(arg_iter, exp_dec);
+    put_int_arg(arg_iter, exp_rd_en);
     put_int_arg(arg_iter, exp_out_data);
     vpi_free_object(arg_iter);
 

@@ -25,7 +25,7 @@ module sender #(
     logic [ADDR_W-1:0] rd_ptr;
     logic [ADDR_W:0]   count;
 
-    logic              dec;
+    logic              rd_en;
     logic              wr_en;
     logic [ADDR_W:0]   next_count;
 
@@ -43,16 +43,16 @@ module sender #(
         end
     end
 
-    // Endereço efetivo de leitura para pré-buscar o próximo dado quando dec == 1
+    // Endereço efetivo de leitura para pré-buscar o próximo dado quando rd_en == 1
     logic [ADDR_W-1:0] eff_rd_addr;
     logic [DATA_W-1:0] bram_rd_data;
 
-    assign eff_rd_addr  = dec ? (rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1}) : rd_ptr;
+    assign eff_rd_addr  = rd_en ? (rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1}) : rd_ptr;
     assign bram_rd_data = bram[eff_rd_addr];
 
     // Circuito combinacional de atualização de count (+1 / -1 / manter)
     always_comb begin
-        case ({wr_en, dec})
+        case ({wr_en, rd_en})
             2'b10:   next_count = (count < DEPTH) ? (count + 5'd1) : count;
             2'b01:   next_count = (count > 5'd0)  ? (count - 5'd1) : count;
             default: next_count = count; // 2'b00 ou 2'b11
@@ -80,7 +80,7 @@ module sender #(
         .out_ack_sync (out_ack_sync),
         .count        (count),
         .bram_rd_data (bram_rd_data),
-        .dec          (dec)
+        .rd_en          (rd_en)
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
@@ -96,7 +96,7 @@ module sender #(
                 wr_ptr       <= wr_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
             end
 
-            if (dec) begin
+            if (rd_en) begin
                 rd_ptr <= rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
             end
         end

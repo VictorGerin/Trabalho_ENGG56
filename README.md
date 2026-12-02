@@ -24,7 +24,7 @@ O módulo `top` integra o `sender` (`clk_a`) e o `receiver` (`clk_b`) através d
 Opera no domínio `clk_a` como uma FIFO síncrona na escrita e assíncrona na leitura:
 
 - **`fsm_entrada_moore.sv` (`VALID / READY`)**: aceita 1 palavra por ciclo quando `valid && ready`, gerando `wr_en` para gravar na BRAM. Após o reset fica 1 ciclo em `WR_IDLE` (`ready = 0`, nada é aceito durante o reset). Aceita **exatamente 16 palavras por reset** (contador `wr_total`): após a 16ª vai para `WR_DONE` e mantém `ready = 0` até o próximo reset.
-- **`fsm_saida_moore.sv` (`REQ / ACK` 4 fases)**: lê da BRAM quando `count > 0`, mantém `req = 1` e `data` estável até receber `ack = 1` (após sincronizador de 2 FFs em `sender.sv`), depois aguarda `ack = 0` (`RD_WAIT_ACK_LOW`) e gera `dec` para avançar `rd_ptr`.
+- **`fsm_saida_moore.sv` (`REQ / ACK` 4 fases)**: lê da BRAM quando `count > 0`, mantém `req = 1` e `data` estável até receber `ack = 1` (após sincronizador de 2 FFs em `sender.sv`), depois aguarda `ack = 0` (`RD_WAIT_ACK_LOW`) e gera `rd_en` para avançar `rd_ptr`.
 - **BRAM e Contadores (`sender.sv`)**: memória `16 x 16 bits` com `wr_ptr`, `rd_ptr`, `count` e `next_count` combinacional (`+1`, `-1` ou manter).
 
 ---
@@ -73,8 +73,8 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 |---|---|---|
 | `RD_IDLE` | `count > 0` | `RD_REQ` |
 | `RD_IDLE` | `count == 0` | `RD_IDLE` |
-| `RD_REQ` | `dec` (`out_ack_sync && count > 0`) | `RD_WAIT_ACK_LOW` |
-| `RD_REQ` | `!dec` | `RD_REQ` |
+| `RD_REQ` | `rd_en` (`out_ack_sync && count > 0`) | `RD_WAIT_ACK_LOW` |
+| `RD_REQ` | `!rd_en` | `RD_REQ` |
 | `RD_WAIT_ACK_LOW` | `!out_ack_sync && (count > 0)` | `RD_REQ` |
 | `RD_WAIT_ACK_LOW` | `!out_ack_sync && (count == 0)` | `RD_IDLE` |
 | `RD_WAIT_ACK_LOW` | `out_ack_sync` | `RD_WAIT_ACK_LOW` |
@@ -87,7 +87,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 | `RD_REQ` | `1` |
 | `RD_WAIT_ACK_LOW` | `0` |
 
-*(Sinais de controle: `load_data` carrega `out_data_reg <= bram_rd_data` na transição para `RD_REQ`; `dec` avança `rd_ptr` quando `out_ack_sync && count > 0` em `RD_REQ`.)*
+*(Sinais de controle: `load_data` carrega `out_data_reg <= bram_rd_data` na transição para `RD_REQ`; `rd_en` avança `rd_ptr` quando `out_ack_sync && count > 0` em `RD_REQ`.)*
 
 ---
 
@@ -126,7 +126,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 |---|---|---|
 | `TX_IDLE` | `rx_done && (count > 0)` | `TX_VALID` |
 | `TX_IDLE` | Caso contrário | `TX_IDLE` |
-| `TX_VALID` | `dec && (count == 1)` | `TX_DONE` |
+| `TX_VALID` | `rd_en && (count == 1)` | `TX_DONE` |
 | `TX_VALID` | Caso contrário | `TX_VALID` |
 | `TX_DONE` | Incondicional | `TX_IDLE` |
 

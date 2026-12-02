@@ -37,7 +37,7 @@ static PLI_INT32 golden_rx_saida_calltf(PLI_BYTE8 *user_data) {
 
     int exp_out_valid = 0;
     int exp_out_done  = 0;
-    int exp_dec       = 0;
+    int exp_rd_en       = 0;
     int exp_data_out  = 0;
 
     if (!rst_n) {
@@ -45,25 +45,25 @@ static PLI_INT32 golden_rx_saida_calltf(PLI_BYTE8 *user_data) {
         data_out_reg  = 0;
         exp_out_valid = 0;
         exp_out_done  = 0;
-        exp_dec       = 0;
+        exp_rd_en       = 0;
         exp_data_out  = 0;
     } else {
         exp_out_valid = (state == TX_VALID) ? 1 : 0;
         exp_out_done  = (state == TX_DONE)  ? 1 : 0;
-        exp_dec       = (state == TX_VALID) && out_ready && (count > 0);
+        exp_rd_en       = (state == TX_VALID) && out_ready && (count > 0);
         exp_data_out  = data_out_reg;
 
         int next_state = state;
         if (state == TX_IDLE) {
             if (rx_done && (count > 0)) next_state = TX_VALID;
         } else if (state == TX_VALID) {
-            if (exp_dec && (count == 1)) next_state = TX_DONE;
+            if (exp_rd_en && (count == 1)) next_state = TX_DONE;
         } else if (state == TX_DONE) {
             next_state = TX_IDLE;
         }
 
         if ((state == TX_IDLE && rx_done && (count > 0)) ||
-            (state == TX_VALID && exp_dec && (count > 1))) {
+            (state == TX_VALID && exp_rd_en && (count > 1))) {
             data_out_reg = bram_rd_data;
         }
 
@@ -72,7 +72,7 @@ static PLI_INT32 golden_rx_saida_calltf(PLI_BYTE8 *user_data) {
 
     put_int_arg(arg_iter, exp_out_valid);
     put_int_arg(arg_iter, exp_out_done);
-    put_int_arg(arg_iter, exp_dec);
+    put_int_arg(arg_iter, exp_rd_en);
     put_int_arg(arg_iter, exp_data_out);
     vpi_free_object(arg_iter);
 

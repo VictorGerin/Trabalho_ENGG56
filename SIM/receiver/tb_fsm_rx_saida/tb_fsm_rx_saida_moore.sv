@@ -34,8 +34,8 @@ module tb_generator #(
                 0: begin tx_rx_done <= 1'b0; tx_out_ready <= 1'b0; tx_count <= 5'd0; tx_bram_data <= 16'h0000; end
                 1: begin tx_rx_done <= 1'b1; tx_out_ready <= 1'b0; tx_count <= 5'd2; tx_bram_data <= 16'h1111; end // TX_IDLE -> TX_VALID
                 2: begin tx_rx_done <= 1'b0; tx_out_ready <= 1'b0; tx_count <= 5'd2; tx_bram_data <= 16'h2222; end // hold
-                3: begin tx_rx_done <= 1'b0; tx_out_ready <= 1'b1; tx_count <= 5'd2; tx_bram_data <= 16'h2222; end // dec=1, carrega 2222
-                4: begin tx_rx_done <= 1'b0; tx_out_ready <= 1'b1; tx_count <= 5'd1; tx_bram_data <= 16'h0000; end // dec=1, TX_VALID -> TX_DONE
+                3: begin tx_rx_done <= 1'b0; tx_out_ready <= 1'b1; tx_count <= 5'd2; tx_bram_data <= 16'h2222; end // rd_en=1, carrega 2222
+                4: begin tx_rx_done <= 1'b0; tx_out_ready <= 1'b1; tx_count <= 5'd1; tx_bram_data <= 16'h0000; end // rd_en=1, TX_VALID -> TX_DONE
                 5: begin tx_rx_done <= 1'b0; tx_out_ready <= 1'b0; tx_count <= 5'd0; tx_bram_data <= 16'h0000; end // TX_DONE -> TX_IDLE
                 default: begin
                     tx_valid <= 1'b0;
@@ -101,7 +101,7 @@ module tb_monitor #(
     input  logic [DATA_W-1:0] bram_rd_data,
     input  logic              out_valid,
     input  logic              out_done,
-    input  logic              dec,
+    input  logic              rd_en,
     input  logic [DATA_W-1:0] data_out,
     output logic              mon_valid,
     output logic              mon_rst_n,
@@ -111,7 +111,7 @@ module tb_monitor #(
     output logic [DATA_W-1:0] mon_bram_data,
     output logic              mon_out_valid,
     output logic              mon_out_done,
-    output logic              mon_dec,
+    output logic              mon_rd_en,
     output logic [DATA_W-1:0] mon_data_out
 );
     always_ff @(posedge clk) begin
@@ -123,7 +123,7 @@ module tb_monitor #(
         mon_bram_data <= bram_rd_data;
         mon_out_valid <= out_valid;
         mon_out_done  <= out_done;
-        mon_dec       <= dec;
+        mon_rd_en       <= rd_en;
         mon_data_out  <= data_out;
     end
 endmodule
@@ -144,14 +144,14 @@ module tb_checker #(
     input  logic [DATA_W-1:0] mon_bram_data,
     input  logic              mon_out_valid,
     input  logic              mon_out_done,
-    input  logic              mon_dec,
+    input  logic              mon_rd_en,
     input  logic [DATA_W-1:0] mon_data_out,
     output int                pass_count,
     output int                fail_count
 );
     int exp_out_valid;
     int exp_out_done;
-    int exp_dec;
+    int exp_rd_en;
     int exp_data_out;
 
     initial begin
@@ -169,21 +169,21 @@ module tb_checker #(
                 mon_bram_data,
                 exp_out_valid,
                 exp_out_done,
-                exp_dec,
+                exp_rd_en,
                 exp_data_out
             );
 
             if (mon_out_valid === exp_out_valid[0] &&
                 mon_out_done  === exp_out_done[0]  &&
-                mon_dec       === exp_dec[0]       &&
+                mon_rd_en       === exp_rd_en[0]       &&
                 mon_data_out  === exp_data_out[DATA_W-1:0]) begin
                 pass_count++;
             end else begin
                 fail_count++;
-                $display("[FAIL] t=%0t | duv(v=%b d=%b dec=%b data=%h) EXP(v=%b d=%b dec=%b data=%h)",
+                $display("[FAIL] t=%0t | duv(v=%b d=%b rd_en=%b data=%h) EXP(v=%b d=%b rd_en=%b data=%h)",
                          $time,
-                         mon_out_valid, mon_out_done, mon_dec, mon_data_out,
-                         exp_out_valid[0], exp_out_done[0], exp_dec[0], exp_data_out[DATA_W-1:0]);
+                         mon_out_valid, mon_out_done, mon_rd_en, mon_data_out,
+                         exp_out_valid[0], exp_out_done[0], exp_rd_en[0], exp_data_out[DATA_W-1:0]);
             end
         end
     end
@@ -221,7 +221,7 @@ module tb_fsm_rx_saida_moore;
     logic [DATA_W-1:0] bram_rd_data;
     logic              out_valid;
     logic              out_done;
-    logic              dec;
+    logic              rd_en;
     logic [DATA_W-1:0] data_out;
 
     logic              mon_valid;
@@ -232,7 +232,7 @@ module tb_fsm_rx_saida_moore;
     logic [DATA_W-1:0] mon_bram_data;
     logic              mon_out_valid;
     logic              mon_out_done;
-    logic              mon_dec;
+    logic              mon_rd_en;
     logic [DATA_W-1:0] mon_data_out;
     int                pass_count;
     int                fail_count;

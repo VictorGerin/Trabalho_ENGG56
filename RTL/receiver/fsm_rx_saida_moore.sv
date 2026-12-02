@@ -12,7 +12,7 @@ module fsm_rx_saida_moore #(
     input  logic [DATA_W-1:0] bram_rd_data,
     output logic              out_valid,
     output logic              out_done,
-    output logic              dec,
+    output logic              rd_en,
     output logic [DATA_W-1:0] data_out
 );
     typedef enum logic [1:0] {
@@ -23,7 +23,7 @@ module fsm_rx_saida_moore #(
 
     state_t state, next_state;
 
-    assign dec = (state == TX_VALID) && out_ready && (count > 0);
+    assign rd_en = (state == TX_VALID) && out_ready && (count > 0);
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -32,7 +32,7 @@ module fsm_rx_saida_moore #(
         end else begin
             state <= next_state;
             if ((state == TX_IDLE && rx_done && (count > 0)) ||
-                (state == TX_VALID && dec && (count > 1))) begin
+                (state == TX_VALID && rd_en && (count > 1))) begin
                 data_out <= bram_rd_data;
             end
         end
@@ -46,7 +46,7 @@ module fsm_rx_saida_moore #(
                     next_state = TX_VALID;
             end
             TX_VALID: begin
-                if (dec && (count == 1))
+                if (rd_en && (count == 1))
                     next_state = TX_DONE;
             end
             TX_DONE: begin
