@@ -140,7 +140,7 @@ SIM/
 │   ├── tb_fsm_rx_entrada/         # tb_fsm_rx_entrada_moore.sv, gen_fsm_rx_entrada.c, golden_rx_entrada.c
 │   ├── tb_fsm_rx_saida/           # tb_fsm_rx_saida_moore.sv, gen_fsm_rx_saida.c, golden_rx_saida.c
 │   └── tb_receiver/               # tb_receiver.sv, gen_receiver.c
-└── tb_top/                        # tb_top.sv, golden_top.c
+└── tb_top/                        # tb_top.sv, gen_top.c
 ```
 
 ---
@@ -172,7 +172,7 @@ Alvos individuais: `run_entrada`, `run_saida`, `run_sender`, `run_rx_entrada`, `
 | `run_rx_entrada` | 115 (15 dir. + 100 rand.) | 28 | 13225 | 0 |
 | `run_rx_saida` | 113 (13 dir. + 100 rand.) | 28 | 6659 | 0 |
 | `run_receiver` | 118 (18 dir. + 100 rand.) | 28 | 1651 | 0 |
-| `run_top` | 8 cenários CDC | — | 128 | 0 |
+| `run_top` | 68 (18 dir. + 50 rand.) | 12 | 994 | 0 |
 
 ### Síntese Lógica (Yosys)
 - Verificada com `synth -top top; check -assert` no Yosys do OpenROAD-flow-scripts: **0 erros**, **0 latches**, **0 loops combinacionais**.

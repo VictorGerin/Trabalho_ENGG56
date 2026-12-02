@@ -55,14 +55,14 @@ run_sender: SIM/common/vpi_queue.vpi SIM/common/vpi_helper.vpi SIM/sender/tb_sen
 	$(VVP) -MSIM/common -mvpi_queue -mvpi_helper -MSIM/sender/tb_sender -mgolden_sender -mgen_sender SIM/sender/tb_sender/tb_sender.vvp $(PLUSARGS)
 
 # 4. Sistema Completo (Sender + Receiver)
-SIM/tb_top/golden_top.vpi: SIM/tb_top/golden_top.c
-	cd SIM/tb_top && $(IVERILOG_VPI) golden_top.c
+SIM/tb_top/gen_top.vpi: SIM/tb_top/gen_top.c SIM/common/vpi_rng.h
+	cd SIM/tb_top && $(IVERILOG_VPI) gen_top.c
 
 SIM/tb_top/tb_top.vvp: RTL/sender/fsm_entrada_moore.sv RTL/sender/fsm_saida_moore.sv RTL/sender/sender.sv RTL/receiver/fsm_rx_entrada_moore.sv RTL/receiver/fsm_rx_saida_moore.sv RTL/receiver/receiver.sv RTL/top.sv SIM/tb_top/tb_top.sv
 	$(IVERILOG) $(FLAGS) -o $@ $^
 
-run_top: SIM/common/vpi_queue.vpi SIM/tb_top/golden_top.vpi SIM/tb_top/tb_top.vvp
-	$(VVP) -MSIM/common -mvpi_queue -MSIM/tb_top -mgolden_top SIM/tb_top/tb_top.vvp $(PLUSARGS)
+run_top: SIM/common/vpi_queue.vpi SIM/common/vpi_helper.vpi SIM/tb_top/gen_top.vpi SIM/tb_top/tb_top.vvp
+	$(VVP) -MSIM/common -mvpi_queue -mvpi_helper -MSIM/tb_top -mgen_top SIM/tb_top/tb_top.vvp $(PLUSARGS)
 
 # 5. FSM RX Entrada (Receiver)
 SIM/receiver/tb_fsm_rx_entrada/golden_rx_entrada.vpi: SIM/receiver/tb_fsm_rx_entrada/golden_rx_entrada.c
