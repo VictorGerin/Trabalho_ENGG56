@@ -123,18 +123,17 @@ module tb_monitor #(
     input logic              clk,
     input logic              rst_n,
     input logic              in_valid,
-    input logic              in_ready,
-    input logic              wr_en
+    input logic              in_ready
 );
     always @(posedge clk) begin
         $q_push(1, int'(rst_n), int'(in_valid),
-                   int'(in_ready), int'(wr_en));
+                   int'(in_ready));
     end
 
     always @(negedge rst_n) begin
         #0.1;
         $q_push(1, 0, int'(in_valid),
-                   int'(in_ready), int'(wr_en));
+                   int'(in_ready));
     end
 endmodule
 
@@ -146,22 +145,21 @@ module tb_checker(
     output int   fail_cnt,
     output logic finished
 );
-    int s_rst_n, s_valid, s_ready, s_wr_en;
-    int exp_ready, exp_wr_en;
+    int s_rst_n, s_valid, s_ready;
+    int exp_ready;
     int wr_in_block;
 
     task automatic drain_queue();
         while (!$q_empty(1)) begin
-            $q_pop(1, s_rst_n, s_valid, s_ready, s_wr_en);
-            $golden_entrada(s_rst_n, s_valid, exp_ready, exp_wr_en);
+            $q_pop(1, s_rst_n, s_valid, s_ready);
+            $golden_entrada(s_rst_n, s_valid, exp_ready);
 
             if (!s_rst_n) wr_in_block = 0;
-            else if (s_wr_en) wr_in_block++;
+            else if (s_ready && s_valid) wr_in_block++;
 
-            if (s_ready !== exp_ready || s_wr_en !== exp_wr_en) begin
-                $display("[FAIL] t=%0t rst_n=%0d valid=%0d | DUV(rdy=%0d wr=%0d) != EXP(rdy=%0d wr=%0d)",
-                         $time, s_rst_n, s_valid, s_ready, s_wr_en,
-                         exp_ready, exp_wr_en);
+            if (s_ready !== exp_ready) begin
+                $display("[FAIL] t=%0t rst_n=%0d valid=%0d | DUV(rdy=%0d) != EXP(rdy=%0d)",
+                         $time, s_rst_n, s_valid, s_ready, exp_ready);
                 fail_cnt++;
             end else if (wr_in_block > 16) begin
                 $display("[FAIL] t=%0t mais de 16 palavras aceitas no mesmo bloco (%0d)",
@@ -199,7 +197,6 @@ module tb_fsm_entrada_moore;
     logic              rst_n;
     logic              in_valid;
     logic              in_ready;
-    logic              wr_en;
     logic              drv_done, chk_done;
     int                tx_total, tx_aborted, pass_cnt, fail_cnt;
 
@@ -213,13 +210,11 @@ module tb_fsm_entrada_moore;
 
     fsm_entrada_moore #(.ADDR_W(ADDR_W)) dut (
         .clk(clk), .rst_n(rst_n),
-        .in_valid(in_valid), .in_ready(in_ready),
-        .wr_en(wr_en)
+        .in_valid(in_valid), .in_ready(in_ready)
     );
 
     tb_monitor #(.ADDR_W(ADDR_W)) u_mon (
-        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(in_ready),
-        .wr_en(wr_en)
+        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(in_ready)
     );
 
     tb_checker u_chk (

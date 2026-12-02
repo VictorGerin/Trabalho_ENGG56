@@ -60,14 +60,15 @@ module sender #(
         endcase
     end
 
+    assign wr_en = in_ready && in_valid;
+
     fsm_entrada_moore #(
         .ADDR_W(ADDR_W)
     ) u_fsm_in (
         .clk      (clk),
         .rst_n    (rst_n),
         .in_valid (in_valid),
-        .in_ready (in_ready),
-        .wr_en    (wr_en)
+        .in_ready (in_ready)
     );
 
     fsm_saida_moore #(

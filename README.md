@@ -31,13 +31,13 @@ Aceita exatamente `DEPTH = 16` palavras por ciclo de reset (`wr_total` increment
 | `WR_ACCEPT` | Caso contrário | `WR_ACCEPT` |
 | `WR_DONE` | Permanece até o próximo reset | `WR_DONE` |
 
-**Saídas:**
+**Saída de Moore pura:** (`wr_en = in_ready && in_valid` fica no *datapath* em `sender.sv`)
 
-| Estado | `in_ready` (Moore) | `wr_en` (controle) |
-|---|---|---|
-| `WR_IDLE` | `0` | `0` |
-| `WR_ACCEPT` | `1` | `in_valid` |
-| `WR_DONE` | `0` | `0` |
+| Estado | `in_ready` |
+|---|---|
+| `WR_IDLE` | `0` |
+| `WR_ACCEPT` | `1` |
+| `WR_DONE` | `0` |
 
 ---
 
