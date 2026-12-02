@@ -1,184 +1,103 @@
-# Trabalho_ENGG56 — FIFO CDC em BRAM com Máquinas de Moore
+# Trabalho ENGG56 (UFBA) — Comunicação Assíncrona CDC (Single Die)
 
-Sistema de comunicação assíncrona entre dois domínios de clock (`clk_a` e `clk_b`) utilizando **Sender** e **Receiver** baseados em **BRAM (`16 x 16 bits`)**, máquinas de estados de **Moore** em SystemVerilog e verificação com modelos ouro comportamentais em **C via VPI** (Icarus Verilog).
+Circuito integrado único (*single die*) em SystemVerilog sintetizável com dois domínios de clock assíncronos (`CLK_A` no **Sender** e `CLK_B` no **Receiver**), transferindo blocos de **16 palavras de 16 bits** por reset via protocolo **REQ/ACK de 4 fases** (*bundled-data*) com sincronizadores de 2 flip-flops nos sinais de controle.
 
 ---
 
 ## 1. Arquitetura Geral (`RTL/top.sv`)
 
-O módulo `top` integra o `sender` (`clk_a`) e o `receiver` (`clk_b`) através do barramento `REQ/ACK` e implementa a **Interface de Reset**.
+O `top.sv` expõe as portas planas da especificação (`CLK_A`, `CLK_B`, `RST_N`, `DATA_IN`, `IN_VALID`, `IN_READY`, `RX_DONE`, `DATA_OUT`, `OUT_VALID`, `OUT_READY`, `OUT_DONE`) e instancia:
 
-**Portas do `top` (nomes da especificação):** `CLK_A`, `CLK_B`, `RST_N` (ativo baixo), `DATA_IN[15:0]`, `IN_VALID`, `IN_READY`, `RX_DONE`, `DATA_OUT[15:0]`, `OUT_VALID`, `OUT_READY`, `OUT_DONE`. Internamente as portas são ligadas aos barramentos em struct descritos abaixo.
+- **Reset bridges por domínio:** *assertion* assíncrona (`negedge RST_N`) e *deassertion* síncrona com 2 FFs em `CLK_A` (`rst_n_sender`) e em `CLK_B` (`rst_n_receiver`).
+- **Sender (`RTL/sender/sender.sv`):** domínio `CLK_A`. Recebe 16 palavras via `VALID/READY`, armazena em FIFO 16×16 (`bram`, sintetizada como banco de registradores) e transmite via `REQ/ACK` de 4 fases (`link_req`, `link_data`, `link_ack`), sincronizando `out_ack` com 2 FFs (`out_ack_sync`).
+- **Receiver (`RTL/receiver/receiver.sv`):** domínio `CLK_B`. Sincroniza `in_req` com 2 FFs (`in_req_sync`), recebe as 16 palavras via `REQ/ACK` na sua FIFO 16×16, sinaliza `RX_DONE` ao concluir o bloco e drena as 16 palavras via `VALID/READY`, encerrando com pulso de `OUT_DONE`.
 
-
-- **Reset Bridge**: ativação assíncrona (`negedge RST_N`) e desativação síncrona por 2 flip-flops em cada domínio, gerando `rst_n_sender` (`clk_a`) e `rst_n_receiver` (`clk_b`).
-- **Barramentos internos (`RTL/interfaces.sv`)**: definidos com `typedef struct packed` para agrupar os sinais por direção (`m2s` / `s2m`):
-  - `valid_ready_in_*`: `valid`, `data [15:0]`, `ready` (entrada do `sender`).
-  - `req_ack_*`: `req`, `data [15:0]`, `ack` (interconexão `sender` ↔ `receiver`).
-  - `rx_out_*`: `rx_done`, `data_out [15:0]`, `out_valid`, `out_done`, `out_ready` (saída do `receiver`).
-
----
-
-## 2. Sender (`RTL/sender/`)
-
-Opera no domínio `clk_a` como uma FIFO síncrona na escrita e assíncrona na leitura:
-
-- **`fsm_entrada_moore.sv` (`VALID / READY`)**: aceita 1 palavra por ciclo quando `valid && ready`, gerando `wr_en` para gravar na BRAM. Após o reset fica 1 ciclo em `WR_IDLE` (`ready = 0`, nada é aceito durante o reset). Aceita **exatamente 16 palavras por reset** (contador `wr_total`): após a 16ª vai para `WR_DONE` e mantém `ready = 0` até o próximo reset.
-- **`fsm_saida_moore.sv` (`REQ / ACK` 4 fases)**: lê da BRAM quando `count > 0`, mantém `req = 1` e `data` estável até receber `ack = 1` (após sincronizador de 2 FFs em `sender.sv`), depois aguarda `ack = 0` (`RD_WAIT_ACK_LOW`) e gera `rd_en` para avançar `rd_ptr`.
-- **BRAM e Contadores (`sender.sv`)**: memória `16 x 16 bits` com `wr_ptr`, `rd_ptr`, `count` e `next_count` combinacional (`+1`, `-1` ou manter).
+Ambos os blocos seguem a mesma arquitetura simétrica com separação entre **caminho de dados (*datapath*)** e **unidade de controle (FSMs de Moore)**:
+- O *datapath* (`sender.sv` e `receiver.sv`) concentra a memória 16×16, ponteiros `wr_ptr`/`rd_ptr` (`+ 1'b1`), contador `count`/`next_count` (`always_comb` + `case ({wr_en, rd_en})`), pré-busca combinacional (`eff_rd_addr`) e registrador de saída (`out_data` / `data_out` carregado por `load_data`).
+- As 4 FSMs são puramente de controle (sem barramento de dados).
 
 ---
 
-## 3. Receiver (`RTL/receiver/`)
+## 2. Máquinas de Estado (FSMs de Moore)
 
-Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 palavras**:
+### 2.1 Sender — Entrada (`RTL/sender/fsm_entrada_moore.sv`)
+- **Estados:** `WR_IDLE` → `WR_ACCEPT` → `WR_DONE`
+- **Comportamento:** após reset fica 1 ciclo em `WR_IDLE` (`in_ready = 0`), entra em `WR_ACCEPT` (`in_ready = 1`) e aceita exatamente `DEPTH = 16` palavras (`wr_en = (state == WR_ACCEPT) && in_valid`). Ao aceitar a 16ª palavra (`wr_total == DEPTH - 1`), vai para `WR_DONE` e mantém `in_ready = 0` até o próximo reset.
 
-- **`fsm_rx_entrada_moore.sv` (`REQ / ACK` 4 fases)**: recebe `req` após sincronizador de 2 FFs em `receiver.sv`, grava `data` na BRAM, responde com `ack = 1` até `req == 0` e, ao completar 16 palavras, ativa `rx_done = 1`, que **permanece ativo até o reset** (especificação 3.4).
-- **`fsm_rx_saida_moore.sv` (`VALID / READY`)**: ao detectar `rx_done == 1`, pré-carrega a 1ª palavra em `data_out` e ativa `out_valid = 1`; avança `rd_ptr` a cada `out_ready == 1` e gera o pulso `out_done = 1` ao concluir as 16 palavras.
+### 2.2 Sender — Saída (`RTL/sender/fsm_saida_moore.sv`)
+- **Estados:** `RD_IDLE` → `RD_REQ` → `RD_WAIT_ACK_LOW`
+- **Comportamento:** quando `count > 0`, ativa `load_data` e vai para `RD_REQ` (`out_req = 1`). Ao receber `out_ack_sync = 1` com `count > 0`, gera `rd_en = 1` e vai para `RD_WAIT_ACK_LOW` (`out_req = 0`). Quando `out_ack_sync = 0`, carrega a próxima palavra (`load_data = 1` → `RD_REQ`) se `count > 0`, ou retorna a `RD_IDLE`.
 
----
+### 2.3 Receiver — Entrada (`RTL/receiver/fsm_rx_entrada_moore.sv`)
+- **Estados:** `RX_WAIT_REQ` → `RX_WRITE` → `RX_ACK` → `RX_DONE_ST`
+- **Comportamento:** ao detectar `in_req_sync = 1` com `count < DEPTH`, passa por `RX_WRITE` (`wr_en = 1`) e entra em `RX_ACK` (`in_ack = 1`). Quando `in_req_sync = 0`, vai para `RX_DONE_ST` (`rx_done = 1`, mantido até o reset) se `count == DEPTH`, ou volta a `RX_WAIT_REQ`.
 
-## 4. Máquinas de Estados (Moore)
-
-### 4.1 Sender
-
-#### 4.1.1 Sender — Entrada (`RTL/sender/fsm_entrada_moore.sv`)
-
-**Tabela de Transições**
-
-| Estado Atual | Condição | Próximo Estado |
-|---|---|---|
-| `WR_IDLE` (reset) | Incondicional | `WR_ACCEPT` |
-| `WR_ACCEPT` | `in_valid && (wr_total == DEPTH-1)` (16ª palavra) | `WR_DONE` |
-| `WR_ACCEPT` | Caso contrário | `WR_ACCEPT` |
-| `WR_DONE` | Incondicional (aguarda reset) | `WR_DONE` |
-
-**Tabela de Saídas (Moore)**
-
-| Estado | `in_ready` |
-|---|---|
-| `WR_IDLE` | `0` |
-| `WR_ACCEPT` | `1` |
-| `WR_DONE` | `0` |
-
-*(Sinais de controle: `wr_en = (state == WR_ACCEPT) && in_valid`; `wr_total` incrementa a cada `wr_en` e zera no reset.)*
+### 2.4 Receiver — Saída (`RTL/receiver/fsm_rx_saida_moore.sv`)
+- **Estados:** `TX_IDLE` → `TX_VALID` → `TX_DONE`
+- **Comportamento:** quando `rx_done = 1` e `count > 0`, ativa `load_data` e entra em `TX_VALID` (`out_valid = 1`). A cada transferência (`rd_en = (state == TX_VALID) && out_ready && (count > 0)`), pré-carrega a próxima palavra (`load_data = 1` se `count > 1`). Na última palavra (`rd_en && count == 1`), vai para `TX_DONE` (`out_done = 1` por 1 ciclo) e retorna a `TX_IDLE`.
 
 ---
 
-#### 4.1.2 Sender — Saída (`RTL/sender/fsm_saida_moore.sv`)
+## 3. Estrutura de Diretórios
 
-**Tabela de Transições**
+```
+RTL/
+├── top.sv
+├── sender/
+│   ├── sender.sv
+│   ├── fsm_entrada_moore.sv
+│   └── fsm_saida_moore.sv
+└── receiver/
+    ├── receiver.sv
+    ├── fsm_rx_entrada_moore.sv
+    └── fsm_rx_saida_moore.sv
 
-| Estado Atual | Condição | Próximo Estado |
-|---|---|---|
-| `RD_IDLE` | `count > 0` | `RD_REQ` |
-| `RD_IDLE` | `count == 0` | `RD_IDLE` |
-| `RD_REQ` | `rd_en` (`out_ack_sync && count > 0`) | `RD_WAIT_ACK_LOW` |
-| `RD_REQ` | `!rd_en` | `RD_REQ` |
-| `RD_WAIT_ACK_LOW` | `!out_ack_sync && (count > 0)` | `RD_REQ` |
-| `RD_WAIT_ACK_LOW` | `!out_ack_sync && (count == 0)` | `RD_IDLE` |
-| `RD_WAIT_ACK_LOW` | `out_ack_sync` | `RD_WAIT_ACK_LOW` |
-
-**Tabela de Saídas (Moore)**
-
-| Estado | `out_req` |
-|---|---|
-| `RD_IDLE` | `0` |
-| `RD_REQ` | `1` |
-| `RD_WAIT_ACK_LOW` | `0` |
-
-*(Sinais de controle: `load_data` carrega `out_data <= bram_rd_data` na transição para `RD_REQ`; `rd_en` avança `rd_ptr` quando `out_ack_sync && count > 0` em `RD_REQ`.)*
-
----
-
-### 4.2 Receiver
-
-#### 4.2.1 Receiver — Entrada (`RTL/receiver/fsm_rx_entrada_moore.sv`)
-
-**Tabela de Transições**
-
-| Estado Atual | Condição | Próximo Estado |
-|---|---|---|
-| `RX_WAIT_REQ` | `in_req_sync && (count < DEPTH)` | `RX_WRITE` |
-| `RX_WAIT_REQ` | Caso contrário | `RX_WAIT_REQ` |
-| `RX_WRITE` | Incondicional | `RX_ACK` |
-| `RX_ACK` | `!in_req_sync && (count == DEPTH)` | `RX_DONE_ST` |
-| `RX_ACK` | `!in_req_sync && (count < DEPTH)` | `RX_WAIT_REQ` |
-| `RX_ACK` | `in_req_sync` | `RX_ACK` |
-| `RX_DONE_ST` | Incondicional (aguarda reset) | `RX_DONE_ST` |
-
-**Tabela de Saídas (Moore)**
-
-| Estado | `in_ack` | `wr_en` | `rx_done` |
-|---|---|---|---|
-| `RX_WAIT_REQ` | `0` | `0` | `0` |
-| `RX_WRITE` | `0` | `1` | `0` |
-| `RX_ACK` | `1` | `0` | `0` |
-| `RX_DONE_ST` | `0` | `0` | `1` |
+SIM/
+├── common/                        # Infraestrutura VPI compartilhada
+│   ├── vpi_queue.c                # Filas VPI ($q_push, $q_pop, $q_empty, $q_clear)
+│   ├── vpi_helper.c               # RNG VPI ($rnd_seed, $rnd_u32, $rnd_range)
+│   └── vpi_rng.h                  # xorshift32 com fluxos independentes
+├── sender/
+│   ├── tb_fsm_entrada/            # tb_fsm_entrada_moore.sv, gen_fsm_entrada.c, golden_entrada.c
+│   ├── tb_fsm_saida/              # tb_fsm_saida_moore.sv, gen_fsm_saida.c, golden_saida.c
+│   └── tb_sender/                 # tb_sender.sv, gen_sender.c, golden_sender.c
+├── receiver/
+│   ├── tb_fsm_rx_entrada/         # tb_fsm_rx_entrada_moore.sv, gen_fsm_rx_entrada.c, golden_rx_entrada.c
+│   ├── tb_fsm_rx_saida/           # tb_fsm_rx_saida_moore.sv, gen_fsm_rx_saida.c, golden_rx_saida.c
+│   └── tb_receiver/               # tb_receiver.sv, gen_receiver.c
+└── tb_top/                        # tb_top.sv, golden_top.c
+```
 
 ---
 
-#### 4.2.2 Receiver — Saída (`RTL/receiver/fsm_rx_saida_moore.sv`)
+## 4. Verificação e Simulação (Icarus Verilog + VPI)
 
-**Tabela de Transições**
+Os testbenches de unidade e bloco seguem a arquitetura de **2 filas VPI**:
+- **Fila 0 (`Generator → Driver`):** descritores de transação gerados em C (casos dirigidos + aleatórios reproduzíveis por `+NRAND` e `+SEED`).
+- **Fila 1 (`Monitor → Checker`):** amostras/eventos observados exclusivamente nos pinos do DUV, conferidos por modelos de referência em C ou scoreboard + checagem de protocolo.
 
-| Estado Atual | Condição | Próximo Estado |
-|---|---|---|
-| `TX_IDLE` | `rx_done && (count > 0)` | `TX_VALID` |
-| `TX_IDLE` | Caso contrário | `TX_IDLE` |
-| `TX_VALID` | `rd_en && (count == 1)` | `TX_DONE` |
-| `TX_VALID` | Caso contrário | `TX_VALID` |
-| `TX_DONE` | Incondicional | `TX_IDLE` |
-
-**Tabela de Saídas (Moore)**
-
-| Estado | `out_valid` | `out_done` |
-|---|---|---|
-| `TX_IDLE` | `0` | `0` |
-| `TX_VALID` | `1` | `0` |
-| `TX_DONE` | `0` | `1` |
-
----
-
-## 5. Testbenches e Modelos Ouro VPI (`SIM/`)
-
-Todos os testbenches seguem a metodologia **CI-Brasil** (`Generator -> Driver -> DUV -> Monitor -> Checker`) com modelos ouro comportamentais em C via VPI:
-
-- **Sistema Completo (`SIM/tb_top.sv` + `SIM/golden_top.c`)**: valida a transferência ponta a ponta em 8 cenários (clocks iguais em fase/defasados, `A > B`, `B > A`, `A >> B`, `B >> A`, `valid` lento e rajada + desaceleração) e gera waveform em `SIM/tb_top.vcd`.
-- **Sender (`SIM/sender/`)**: `tb_sender.sv` (`golden_sender.c`), `tb_fsm_entrada_moore.sv` (`golden_entrada.c`), `tb_fsm_saida_moore.sv` (`golden_saida.c`).
-- **Receiver (`SIM/receiver/`)**: `tb_receiver.sv` (`golden_receiver.c`), `tb_fsm_rx_entrada_moore.sv` (`golden_rx_entrada.c`), `tb_fsm_rx_saida_moore.sv` (`golden_rx_saida.c`).
-
-### Testbench do Sender por transação (`SIM/sender/tb_sender.sv`)
-
-Cada item da fila VPI 0 descreve uma **transação completa** (bloco de 16 palavras começando com reset). O Driver gera os sinais a partir do descritor; o Checker compara as palavras que entraram (`valid && ready`) com as que saíram no REQ/ACK usando o modelo ouro `$golden_sender` (nível de transação).
-
-| Campo do descritor | Significado |
-|---|---|
-| `n_words` | Palavras que o Driver tenta enviar (>16 testa o bloqueio) |
-| `data_mode`, `seed` | Padrão de dados: INC, RAND, 0x0000, 0xFFFF, 0xAAAA/0x5555, walking-1, walking-0 |
-| `in_gap_min/max` | Ciclos sem VALID entre palavras |
-| `ack_rise_min/max`, `ack_fall_min/max` | Atraso do ACK para subir/cair (emula o Receiver) |
-| `ack_hold` | Segura o ACK até N palavras entrarem (16 = memória cheia) |
-| `rst_point`, `rst_arg`, `rst_len` | Reset no meio (captura, REQ alto, ACK alto, esperando ACK cair, após o fim) e duração |
-| `spurious_ack`, `valid_at_rst`, `noise` | ACK falso sem REQ, VALID alto no reset, ruído em `DATA_IN` fora do handshake |
-
-**Generator em C (`SIM/sender/gen_sender.c`, via VPI):** o módulo `tb_generator` só chama `$gen_sender_init(nrand, seed)` e `$gen_sender_next(ok, campos...)` e coloca cada descritor na fila 0. O C fornece os 35 casos dirigidos e depois `nrand` casos aleatórios com restrições (ex.: reset com REQ alto exige atraso de ACK ≥ 3; ACK falso e VALID no reset não ocorrem juntos).
-
-**VPI Helper (`SIM/vpi_helper.c` + `SIM/vpi_rng.h`):** gerador pseudoaleatório xorshift32 com 8 fluxos independentes, usado pelo Driver: `$rnd_seed(fluxo, semente)`, `$rnd_u32(fluxo)`, `$rnd_range(fluxo, min, max)`. O Generator usa o mesmo gerador, então a mesma semente reproduz a mesma simulação.
-
-**Execução:** `make run_sender` (35 dirigidos + 200 aleatórios) ou `make run_sender PLUSARGS="+NRAND=1000 +SEED=42"`.
-
-**Casos dirigidos (35 transações):** nominal; entrada rápida/ACK lento e vice-versa; memória cheia; 4 aleatórios; ACK mínimo e muito lento; 17 e 20 palavras; VALID no reset; 5 padrões de dados; ruído; reset em 5 pontos da transação; reset curto (1 ns) e longo; transações consecutivas; ACK falso; ACK demorando a cair.
-
-**Verificações do Monitor:** dado estável do REQ↑ até o ACK↓ (*bundled-data*), ordem das 4 fases, REQ não sobe com ACK alto, no máximo 16 REQs, `IN_READY` baixo depois de 16 palavras e durante o reset.
-
-### Como Executar
+### Comandos
 
 ```bash
-make run_top        # Sistema completo (Sender + Receiver + Reset Bridge)
-make run_sender     # Sender completo
-make run_receiver   # Receiver completo
-make run_rx_entrada # FSM de entrada do Receiver
-make run_rx_saida   # FSM de saída do Receiver
-make clean          # Remove arquivos temporários (.vpi, .o, .vvp, .vcd)
+make run                                            # Executa todos os 7 testbenches
+make run_sender PLUSARGS="+NRAND=500 +SEED=42"      # Exemplo com plusargs customizados
+make run_receiver PLUSARGS="+NRAND=500 +SEED=42"
+make clean                                          # Remove .vpi, .o, .vvp e .vcd
 ```
+
+Alvos individuais: `run_entrada`, `run_saida`, `run_sender`, `run_rx_entrada`, `run_rx_saida`, `run_receiver`, `run_top`.
+
+### Resultados (`make clean && make run`, seed padrão `12648430`)
+
+| Alvo | Transações | Abortadas por reset | Checagens (PASS) | Falhas (FAIL) |
+|---|---:|---:|---:|---:|
+| `run_entrada` | 115 (15 dir. + 100 rand.) | 29 | 8120 | 0 |
+| `run_saida` | 113 (13 dir. + 100 rand.) | 31 | 8940 | 0 |
+| `run_sender` | 235 (35 dir. + 200 rand.) | 65 | 6720 | 0 |
+| `run_rx_entrada` | 115 (15 dir. + 100 rand.) | 28 | 13225 | 0 |
+| `run_rx_saida` | 113 (13 dir. + 100 rand.) | 28 | 6659 | 0 |
+| `run_receiver` | 118 (18 dir. + 100 rand.) | 28 | 1651 | 0 |
+| `run_top` | 8 cenários CDC | — | 128 | 0 |
+
+### Síntese Lógica (Yosys)
+- Verificada com `synth -top top; check -assert` no Yosys do OpenROAD-flow-scripts: **0 erros**, **0 latches**, **0 loops combinacionais**.
