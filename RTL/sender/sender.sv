@@ -27,6 +27,7 @@ module sender #(
 
     logic              rd_en;
     logic              wr_en;
+    logic              load_data;
     logic [ADDR_W:0]   next_count;
 
     // Sincronizador de 2 estágios para out_ack
@@ -70,24 +71,23 @@ module sender #(
     );
 
     fsm_saida_moore #(
-        .DATA_W(DATA_W),
         .ADDR_W(ADDR_W)
     ) u_fsm_out (
         .clk          (clk),
         .rst_n        (rst_n),
         .out_req      (out_req),
-        .out_data     (out_data),
         .out_ack_sync (out_ack_sync),
         .count        (count),
-        .bram_rd_data (bram_rd_data),
-        .rd_en          (rd_en)
+        .rd_en        (rd_en),
+        .load_data    (load_data)
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            wr_ptr <= '0;
-            rd_ptr <= '0;
-            count  <= '0;
+            wr_ptr   <= '0;
+            rd_ptr   <= '0;
+            count    <= '0;
+            out_data <= '0;
         end else begin
             count <= next_count;
 
@@ -98,6 +98,10 @@ module sender #(
 
             if (rd_en) begin
                 rd_ptr <= rd_ptr + 1'b1;
+            end
+
+            if (load_data) begin
+                out_data <= bram_rd_data;
             end
         end
     end

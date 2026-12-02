@@ -35,10 +35,8 @@ module tb_driver #(
     input  logic              clk,
     output logic              rst_n,
     input  logic              out_req,
-    input  logic [DATA_W-1:0] out_data,
     output logic              out_ack_sync,
     output logic [ADDR_W:0]   count,
-    output logic [DATA_W-1:0] bram_rd_data,
     input  logic              rd_en,
     output logic              done,
     output int                tx_total,
@@ -66,7 +64,6 @@ module tb_driver #(
         rst_n        = 1'b0;
         out_ack_sync = 1'b0;
         count        = '0;
-        bram_rd_data = '0;
         done         = 1'b0;
         tx_total     = 0;
         tx_aborted   = 0;
@@ -104,7 +101,6 @@ module tb_driver #(
                 @(negedge clk);
                 rd_idx       = 0;
                 count        = (ADDR_W+1)'(n_words);
-                bram_rd_data = 16'(id * 256 + rd_idx);
                 aborted      = 0;
                 rst_target   = (rmid > 0 && n_words > 1) ? $rnd_range(0, 0, n_words - 1) : 0;
 
@@ -120,7 +116,6 @@ module tb_driver #(
 
                         // Apos REQ subir, a palavra atual ja foi carregada; prepara proxima
                         rd_idx++;
-                        bram_rd_data = 16'(id * 256 + rd_idx);
 
                         // Atraso para subir ACK
                         d_rise = $rnd_range(0, rmin, rmax);
@@ -169,21 +164,20 @@ module tb_monitor #(
     input logic              clk,
     input logic              rst_n,
     input logic              out_req,
-    input logic [DATA_W-1:0] out_data,
     input logic              out_ack_sync,
     input logic [ADDR_W:0]   count,
-    input logic [DATA_W-1:0] bram_rd_data,
-    input logic              rd_en
+    input logic              rd_en,
+    input logic              load_data
 );
     always @(posedge clk) begin
-        $q_push(1, int'(rst_n), int'(out_ack_sync), int'(count), int'(bram_rd_data),
-                   int'(out_req), int'(rd_en), int'(out_data));
+        $q_push(1, int'(rst_n), int'(out_ack_sync), int'(count),
+                   int'(out_req), int'(rd_en), int'(load_data));
     end
 
     always @(negedge rst_n) begin
         #0.1;
-        $q_push(1, 0, int'(out_ack_sync), int'(count), int'(bram_rd_data),
-                   int'(out_req), int'(rd_en), int'(out_data));
+        $q_push(1, 0, int'(out_ack_sync), int'(count),
+                   int'(out_req), int'(rd_en), int'(load_data));
     end
 endmodule
 
@@ -195,20 +189,20 @@ module tb_checker(
     output int   fail_cnt,
     output logic finished
 );
-    int s_rst_n, s_ack, s_cnt, s_bram, s_req, s_rd_en, s_data;
-    int exp_req, exp_rd_en, exp_data;
+    int s_rst_n, s_ack, s_cnt, s_req, s_rd_en, s_load;
+    int exp_req, exp_rd_en, exp_load;
 
     task automatic drain_queue();
         while (!$q_empty(1)) begin
-            $q_pop(1, s_rst_n, s_ack, s_cnt, s_bram, s_req, s_rd_en, s_data);
-            $golden_saida(s_rst_n, s_ack, s_cnt, s_bram,
-                          exp_req, exp_rd_en, exp_data);
+            $q_pop(1, s_rst_n, s_ack, s_cnt, s_req, s_rd_en, s_load);
+            $golden_saida(s_rst_n, s_ack, s_cnt,
+                          exp_req, exp_rd_en, exp_load);
 
-            if (s_req !== exp_req || s_rd_en !== exp_rd_en || s_data !== exp_data) begin
-                $display("[FAIL] t=%0t rst_n=%0d ack=%0d cnt=%0d | DUV(req=%0d rd_en=%0d d=0x%04h) != EXP(req=%0d rd_en=%0d d=0x%04h)",
+            if (s_req !== exp_req || s_rd_en !== exp_rd_en || s_load !== exp_load) begin
+                $display("[FAIL] t=%0t rst_n=%0d ack=%0d cnt=%0d | DUV(req=%0d rd_en=%0d load=%0d) != EXP(req=%0d rd_en=%0d load=%0d)",
                          $time, s_rst_n, s_ack, s_cnt,
-                         s_req, s_rd_en, s_data,
-                         exp_req, exp_rd_en, exp_data);
+                         s_req, s_rd_en, s_load,
+                         exp_req, exp_rd_en, exp_load);
                 fail_cnt++;
             end else begin
                 pass_cnt++;
@@ -241,34 +235,32 @@ module tb_fsm_saida_moore;
 
     logic              rst_n;
     logic              out_req;
-    logic [DATA_W-1:0] out_data;
     logic              out_ack_sync;
     logic [ADDR_W:0]   count;
-    logic [DATA_W-1:0] bram_rd_data;
-    logic              rd_en;
+    logic              rd_en, load_data;
     logic              drv_done, chk_done;
     int                tx_total, tx_aborted, pass_cnt, fail_cnt;
 
     tb_generator u_gen();
 
     tb_driver #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_drv (
-        .clk(clk), .rst_n(rst_n), .out_req(out_req), .out_data(out_data), .out_ack_sync(out_ack_sync),
-        .count(count), .bram_rd_data(bram_rd_data),
+        .clk(clk), .rst_n(rst_n), .out_req(out_req), .out_ack_sync(out_ack_sync),
+        .count(count),
         .rd_en(rd_en), .done(drv_done),
         .tx_total(tx_total), .tx_aborted(tx_aborted)
     );
 
-    fsm_saida_moore #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) dut (
+    fsm_saida_moore #(.ADDR_W(ADDR_W)) dut (
         .clk(clk), .rst_n(rst_n),
-        .out_req(out_req), .out_data(out_data), .out_ack_sync(out_ack_sync),
-        .count(count), .bram_rd_data(bram_rd_data),
-        .rd_en(rd_en)
+        .out_req(out_req), .out_ack_sync(out_ack_sync),
+        .count(count),
+        .rd_en(rd_en), .load_data(load_data)
     );
 
     tb_monitor #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_mon (
-        .clk(clk), .rst_n(rst_n), .out_req(out_req), .out_data(out_data), .out_ack_sync(out_ack_sync),
-        .count(count), .bram_rd_data(bram_rd_data),
-        .rd_en(rd_en)
+        .clk(clk), .rst_n(rst_n), .out_req(out_req), .out_ack_sync(out_ack_sync),
+        .count(count),
+        .rd_en(rd_en), .load_data(load_data)
     );
 
     tb_checker u_chk (

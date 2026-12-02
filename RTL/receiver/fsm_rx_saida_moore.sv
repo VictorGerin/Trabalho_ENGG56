@@ -1,19 +1,17 @@
 `timescale 1ns / 1ps
 
 module fsm_rx_saida_moore #(
-    parameter int DATA_W = 16,
     parameter int ADDR_W = 4
 )(
-    input  logic              clk,
-    input  logic              rst_n,
-    input  logic              rx_done,
-    input  logic              out_ready,
-    input  logic [ADDR_W:0]   count,
-    input  logic [DATA_W-1:0] bram_rd_data,
-    output logic              out_valid,
-    output logic              out_done,
-    output logic              rd_en,
-    output logic [DATA_W-1:0] data_out
+    input  logic            clk,
+    input  logic            rst_n,
+    input  logic            rx_done,
+    input  logic            out_ready,
+    input  logic [ADDR_W:0] count,
+    output logic            out_valid,
+    output logic            out_done,
+    output logic            rd_en,
+    output logic            load_data
 );
     typedef enum logic [1:0] {
         TX_IDLE  = 2'd0,
@@ -23,19 +21,15 @@ module fsm_rx_saida_moore #(
 
     state_t state, next_state;
 
-    assign rd_en = (state == TX_VALID) && out_ready && (count > 0);
+    assign rd_en     = (state == TX_VALID) && out_ready && (count > 0);
+    assign load_data = (state == TX_IDLE && rx_done && (count > 0)) ||
+                       (state == TX_VALID && rd_en && (count > 1));
 
     always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            state    <= TX_IDLE;
-            data_out <= '0;
-        end else begin
+        if (!rst_n)
+            state <= TX_IDLE;
+        else
             state <= next_state;
-            if ((state == TX_IDLE && rx_done && (count > 0)) ||
-                (state == TX_VALID && rd_en && (count > 1))) begin
-                data_out <= bram_rd_data;
-            end
-        end
     end
 
     always_comb begin

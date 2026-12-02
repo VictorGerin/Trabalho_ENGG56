@@ -6,7 +6,6 @@
 #define RD_WAIT_ACK_LOW 2
 
 static int golden_state = RD_IDLE;
-static int golden_out_data = 0;
 
 static int get_int_arg(vpiHandle arg_iter) {
     vpiHandle arg = vpi_scan(arg_iter);
@@ -29,25 +28,22 @@ static PLI_INT32 golden_saida_calltf(PLI_BYTE8 *user_data) {
     vpiHandle systf_h = vpi_handle(vpiSysTfCall, NULL);
     vpiHandle arg_iter = vpi_iterate(vpiArgument, systf_h);
 
-    int rst_n        = get_int_arg(arg_iter);
-    int out_ack      = get_int_arg(arg_iter);
-    int count        = get_int_arg(arg_iter);
-    int bram_rd_data = get_int_arg(arg_iter);
+    int rst_n   = get_int_arg(arg_iter);
+    int out_ack = get_int_arg(arg_iter);
+    int count   = get_int_arg(arg_iter);
 
-    int exp_out_req  = 0;
-    int exp_rd_en      = 0;
-    int exp_out_data = 0;
+    int exp_out_req   = 0;
+    int exp_rd_en     = 0;
+    int exp_load_data = 0;
 
     if (!rst_n) {
-        golden_state    = RD_IDLE;
-        golden_out_data = 0;
-        exp_out_req     = 0;
-        exp_rd_en         = 0;
-        exp_out_data    = 0;
+        golden_state  = RD_IDLE;
+        exp_out_req   = 0;
+        exp_rd_en     = 0;
+        exp_load_data = 0;
     } else {
-        exp_out_req  = (golden_state == RD_REQ) ? 1 : 0;
-        exp_rd_en      = (golden_state == RD_REQ) && out_ack && (count > 0) ? 1 : 0;
-        exp_out_data = golden_out_data;
+        exp_out_req = (golden_state == RD_REQ) ? 1 : 0;
+        exp_rd_en   = (golden_state == RD_REQ) && out_ack && (count > 0) ? 1 : 0;
 
         int next_state = golden_state;
         int load_data  = 0;
@@ -66,15 +62,13 @@ static PLI_INT32 golden_saida_calltf(PLI_BYTE8 *user_data) {
             }
         }
 
-        golden_state = next_state;
-        if (load_data) {
-            golden_out_data = bram_rd_data;
-        }
+        exp_load_data = load_data;
+        golden_state  = next_state;
     }
 
     put_int_arg(arg_iter, exp_out_req);
     put_int_arg(arg_iter, exp_rd_en);
-    put_int_arg(arg_iter, exp_out_data);
+    put_int_arg(arg_iter, exp_load_data);
     vpi_free_object(arg_iter);
 
     return 0;
@@ -82,7 +76,7 @@ static PLI_INT32 golden_saida_calltf(PLI_BYTE8 *user_data) {
 
 static void register_golden_vpi(void) {
     s_vpi_systf_data tf_model = {
-        .type      = vpiSysTask,
+        .type      = vpiSysTfCall ? vpiSysTask : vpiSysTask,
         .tfname    = "$golden_saida",
         .calltf    = golden_saida_calltf,
         .compiletf = NULL,

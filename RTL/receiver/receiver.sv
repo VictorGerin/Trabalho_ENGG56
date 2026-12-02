@@ -29,6 +29,7 @@ module receiver #(
 
     logic wr_en;
     logic rd_en;
+    logic load_data;
 
     // Sincronizador de 2 estágios para in_req
     logic in_req_ff1;
@@ -65,26 +66,25 @@ module receiver #(
     );
 
     fsm_rx_saida_moore #(
-        .DATA_W(DATA_W),
         .ADDR_W(ADDR_W)
     ) u_fsm_rx_out (
-        .clk          (clk),
-        .rst_n        (rst_n),
-        .rx_done      (rx_done),
-        .out_ready    (out_ready),
-        .count        (count),
-        .bram_rd_data (bram_rd_data),
-        .out_valid    (out_valid),
-        .out_done     (out_done),
-        .rd_en          (rd_en),
-        .data_out     (data_out)
+        .clk       (clk),
+        .rst_n     (rst_n),
+        .rx_done   (rx_done),
+        .out_ready (out_ready),
+        .count     (count),
+        .out_valid (out_valid),
+        .out_done  (out_done),
+        .rd_en     (rd_en),
+        .load_data (load_data)
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            wr_ptr <= '0;
-            rd_ptr <= '0;
-            count  <= '0;
+            wr_ptr   <= '0;
+            rd_ptr   <= '0;
+            count    <= '0;
+            data_out <= '0;
         end else begin
             if (wr_en && !rd_en)
                 count <= count + 5'd1;
@@ -98,6 +98,10 @@ module receiver #(
 
             if (rd_en) begin
                 rd_ptr <= rd_ptr + 1'b1;
+            end
+
+            if (load_data) begin
+                data_out <= bram_rd_data;
             end
         end
     end

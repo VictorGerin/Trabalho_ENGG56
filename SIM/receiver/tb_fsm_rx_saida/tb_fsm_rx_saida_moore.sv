@@ -102,7 +102,7 @@ module tb_monitor #(
     input  logic              out_valid,
     input  logic              out_done,
     input  logic              rd_en,
-    input  logic [DATA_W-1:0] data_out,
+    input  logic              load_data,
     output logic              mon_valid,
     output logic              mon_rst_n,
     output logic              mon_rx_done,
@@ -112,7 +112,7 @@ module tb_monitor #(
     output logic              mon_out_valid,
     output logic              mon_out_done,
     output logic              mon_rd_en,
-    output logic [DATA_W-1:0] mon_data_out
+    output logic              mon_load_data
 );
     always_ff @(posedge clk) begin
         mon_valid     <= 1'b1;
@@ -124,7 +124,7 @@ module tb_monitor #(
         mon_out_valid <= out_valid;
         mon_out_done  <= out_done;
         mon_rd_en       <= rd_en;
-        mon_data_out  <= data_out;
+        mon_load_data <= load_data;
     end
 endmodule
 
@@ -145,14 +145,14 @@ module tb_checker #(
     input  logic              mon_out_valid,
     input  logic              mon_out_done,
     input  logic              mon_rd_en,
-    input  logic [DATA_W-1:0] mon_data_out,
+    input  logic              mon_load_data,
     output int                pass_count,
     output int                fail_count
 );
     int exp_out_valid;
     int exp_out_done;
     int exp_rd_en;
-    int exp_data_out;
+    int exp_load_data;
 
     initial begin
         pass_count = 0;
@@ -166,24 +166,23 @@ module tb_checker #(
                 mon_rx_done,
                 mon_out_ready,
                 mon_count,
-                mon_bram_data,
                 exp_out_valid,
                 exp_out_done,
                 exp_rd_en,
-                exp_data_out
+                exp_load_data
             );
 
             if (mon_out_valid === exp_out_valid[0] &&
                 mon_out_done  === exp_out_done[0]  &&
                 mon_rd_en       === exp_rd_en[0]       &&
-                mon_data_out  === exp_data_out[DATA_W-1:0]) begin
+                mon_load_data === exp_load_data[0]) begin
                 pass_count++;
             end else begin
                 fail_count++;
-                $display("[FAIL] t=%0t | duv(v=%b d=%b rd_en=%b data=%h) EXP(v=%b d=%b rd_en=%b data=%h)",
+                $display("[FAIL] t=%0t | duv(v=%b d=%b rd_en=%b load=%b) EXP(v=%b d=%b rd_en=%b load=%b)",
                          $time,
-                         mon_out_valid, mon_out_done, mon_rd_en, mon_data_out,
-                         exp_out_valid[0], exp_out_done[0], exp_rd_en[0], exp_data_out[DATA_W-1:0]);
+                         mon_out_valid, mon_out_done, mon_rd_en, mon_load_data,
+                         exp_out_valid[0], exp_out_done[0], exp_rd_en[0], exp_load_data[0]);
             end
         end
     end
@@ -222,7 +221,7 @@ module tb_fsm_rx_saida_moore;
     logic              out_valid;
     logic              out_done;
     logic              rd_en;
-    logic [DATA_W-1:0] data_out;
+    logic              load_data;
 
     logic              mon_valid;
     logic              mon_rst_n;
@@ -233,7 +232,7 @@ module tb_fsm_rx_saida_moore;
     logic              mon_out_valid;
     logic              mon_out_done;
     logic              mon_rd_en;
-    logic [DATA_W-1:0] mon_data_out;
+    logic              mon_load_data;
     int                pass_count;
     int                fail_count;
 
@@ -244,7 +243,6 @@ module tb_fsm_rx_saida_moore;
     tb_driver    #(.DATA_W(DATA_W), .ADDR_W(ADDR_W)) u_driver    (.*);
 
     fsm_rx_saida_moore #(
-        .DATA_W(DATA_W),
         .ADDR_W(ADDR_W)
     ) duv (.*);
 
