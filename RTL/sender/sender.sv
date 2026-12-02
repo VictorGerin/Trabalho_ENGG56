@@ -47,7 +47,7 @@ module sender #(
     logic [ADDR_W-1:0] eff_rd_addr;
     logic [DATA_W-1:0] bram_rd_data;
 
-    assign eff_rd_addr  = rd_en ? (rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1}) : rd_ptr;
+    assign eff_rd_addr  = rd_en ? (rd_ptr + 1'b1) : rd_ptr;
     assign bram_rd_data = bram[eff_rd_addr];
 
     // Circuito combinacional de atualização de count (+1 / -1 / manter)
@@ -93,11 +93,11 @@ module sender #(
 
             if (wr_en) begin
                 bram[wr_ptr] <= data_in;
-                wr_ptr       <= wr_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
+                wr_ptr       <= wr_ptr + 1'b1;
             end
 
             if (rd_en) begin
-                rd_ptr <= rd_ptr + {{(ADDR_W-1){1'b0}}, 1'b1};
+                rd_ptr <= rd_ptr + 1'b1;
             end
         end
     end
