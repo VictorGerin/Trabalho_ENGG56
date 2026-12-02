@@ -2,3 +2,6 @@
 *.vvp
 *.vcd
 *.o
+
+# OpenROAD physical work directories
+PHYSICAL/work_*

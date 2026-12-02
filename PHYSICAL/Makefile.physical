@@ -1,0 +1,56 @@
+# Implementacao fisica usando OpenROAD-flow-scripts (ORFS)
+# Uso: make -C PHYSICAL -f Makefile.physical PLATFORM=nangate45 finish
+#      make -C PHYSICAL -f Makefile.physical PLATFORM=sky130hd  finish
+
+ORFS_FLOW ?= $(HOME)/OpenROAD-flow-scripts/flow
+OPENROAD  ?= /home/asic/OpenROAD-flow-scripts/tools/install/OpenROAD/bin/openroad
+PLATFORM  ?= nangate45
+
+PROJECT_DIR  = /home/asic/ENGG56/Trabalho_ENGG56
+CONFIG       = $(PROJECT_DIR)/PHYSICAL/config_$(PLATFORM).mk
+PHYSICAL_DIR = $(PROJECT_DIR)/PHYSICAL/work_$(PLATFORM)
+
+.PHONY: help check synth floorplan place cts grt route finish gui reports clean
+
+.DEFAULT_GOAL := help
+
+help:
+	@echo "Uso: make -C PHYSICAL -f Makefile.physical PLATFORM=<nangate45|sky130hd> <alvo>"
+	@echo "Alvos: synth floorplan place cts grt route finish gui reports clean"
+
+check:
+	@test -f "$(CONFIG)" || (echo "Erro: $(CONFIG) nao encontrado"; exit 1)
+	@test -f "$(ORFS_FLOW)/Makefile" || (echo "Erro: diretorio ORFS nao encontrado"; exit 1)
+	@mkdir -p "$(PHYSICAL_DIR)"
+
+synth: check
+	$(MAKE) -C "$(ORFS_FLOW)" DESIGN_CONFIG="$(CONFIG)" WORK_HOME="$(PHYSICAL_DIR)" synth
+
+floorplan: check
+	$(MAKE) -C "$(ORFS_FLOW)" DESIGN_CONFIG="$(CONFIG)" WORK_HOME="$(PHYSICAL_DIR)" floorplan
+
+place: check
+	$(MAKE) -C "$(ORFS_FLOW)" DESIGN_CONFIG="$(CONFIG)" WORK_HOME="$(PHYSICAL_DIR)" place
+
+cts: check
+	$(MAKE) -C "$(ORFS_FLOW)" DESIGN_CONFIG="$(CONFIG)" WORK_HOME="$(PHYSICAL_DIR)" cts
+
+grt: check
+	$(MAKE) -C "$(ORFS_FLOW)" DESIGN_CONFIG="$(CONFIG)" WORK_HOME="$(PHYSICAL_DIR)" grt
+
+route: check
+	$(MAKE) -C "$(ORFS_FLOW)" DESIGN_CONFIG="$(CONFIG)" WORK_HOME="$(PHYSICAL_DIR)" route
+
+finish: check
+	$(MAKE) -C "$(ORFS_FLOW)" DESIGN_CONFIG="$(CONFIG)" WORK_HOME="$(PHYSICAL_DIR)" finish
+
+gui:
+	@ODB=$$(find "$(PHYSICAL_DIR)/results" -type f -name "*.odb" -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n 1 | cut -d' ' -f2-); \
+	if [ -z "$$ODB" ]; then echo "Erro: nenhum ODB encontrado em $(PHYSICAL_DIR)/results"; exit 1; fi; \
+	QT_QPA_PLATFORM=xcb "$(OPENROAD)" -gui "$$ODB"
+
+reports:
+	@find "$(PHYSICAL_DIR)/reports" -type f -name "*.rpt" | sort
+
+clean:
+	rm -rf "$(PHYSICAL_DIR)"
