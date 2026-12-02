@@ -174,5 +174,35 @@ Alvos individuais: `run_entrada`, `run_saida`, `run_sender`, `run_rx_entrada`, `
 | `run_receiver` | 118 (18 dir. + 100 rand.) | 28 | 1651 | 0 |
 | `run_top` | 68 (18 dir. + 50 rand.) | 12 | 994 | 0 |
 
-### Síntese Lógica (Yosys)
-- Verificada com `synth -top top; check -assert` no Yosys do OpenROAD-flow-scripts: **0 erros**, **0 latches**, **0 loops combinacionais**.
+---
+
+## 5. Implementação Física (OpenROAD / ORFS)
+
+Os arquivos de configuração física ficam em `PHYSICAL/`:
+- `top.sdc`: restrições CDC com `CLK_A = 10 ns` (100 MHz), `CLK_B = 16 ns` (62,5 MHz), `set_clock_groups -asynchronous`, `set_false_path` em `RST_N` e `input`/`output` delays de 2,0 ns por domínio.
+- `io_constraints.tcl`: clocks e reset na borda inferior, interface Sender (`CLK_A`) à esquerda e Receiver (`CLK_B`) à direita.
+- `config_nangate45.mk`, `config_sky130hd.mk` e `Makefile.physical`.
+
+### Comandos
+
+```bash
+make -C PHYSICAL -f Makefile.physical PLATFORM=nangate45 finish
+make -C PHYSICAL -f Makefile.physical PLATFORM=sky130hd  finish
+make -C PHYSICAL -f Makefile.physical PLATFORM=nangate45 gui
+```
+
+### Comparativo Final (`nangate45` vs `sky130hd`)
+
+| Métrica | `nangate45` (45 nm) | `sky130hd` (130 nm) |
+|---|---:|---:|
+| **Configuração de área** | `UTIL=88%`, `DENSITY=0.95`, `MARGIN=2 µm` | `UTIL=85%`, `ABC_AREA=1`, `MARGIN=3 µm` |
+| **Área do Die (µm²)** | **6.268,7** | **30.891,6** |
+| **Área do Core (µm²)** | 5.568,7 | 28.086,9 |
+| **Área de Células (µm²)** | 5.091,2 | 26.591,8 |
+| **Utilização final** | 91,4% | 94,7% |
+| **Células padrão** | 2.331 | 2.529 |
+| **Comprimento de fios (µm)** | 24.522 | 63.903 |
+| **Erros de DRC** | **0** | **0** |
+| **Violações Setup / Hold** | **0 / 0** | **0 / 0** |
+| **Potência total (mW)** | 1,12 | 4,99 |
+| **GDSII final** | `work_nangate45/.../6_final.gds` | `work_sky130hd/.../6_final.gds` |
