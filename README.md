@@ -87,7 +87,7 @@ Opera no domínio `clk_b` em modo **store-and-forward** para blocos de **16 pala
 | `RD_REQ` | `1` |
 | `RD_WAIT_ACK_LOW` | `0` |
 
-*(Sinais de controle: `load_data` carrega `out_data_reg <= bram_rd_data` na transição para `RD_REQ`; `rd_en` avança `rd_ptr` quando `out_ack_sync && count > 0` em `RD_REQ`.)*
+*(Sinais de controle: `load_data` carrega `out_data <= bram_rd_data` na transição para `RD_REQ`; `rd_en` avança `rd_ptr` quando `out_ack_sync && count > 0` em `RD_REQ`.)*
 
 ---
 

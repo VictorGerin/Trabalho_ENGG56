@@ -21,11 +21,9 @@ module fsm_saida_moore #(
 
     state_t state, next_state;
     logic   load_data;
-    logic [DATA_W-1:0] out_data_reg;
 
     // Saída de Moore: depende apenas do estado atual
     assign out_req  = (state == RD_REQ);
-    assign out_data = out_data_reg;
 
     // Palavra aceita quando em requisição ativa com ACK sincronizado e fila não vazia
     assign rd_en   = (state == RD_REQ) && out_ack_sync && (count > 5'd0);
@@ -66,11 +64,11 @@ module fsm_saida_moore #(
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state        <= RD_IDLE;
-            out_data_reg <= '0;
+            out_data <= '0;
         end else begin
             state <= next_state;
             if (load_data) begin
-                out_data_reg <= bram_rd_data;
+                out_data <= bram_rd_data;
             end
         end
     end
