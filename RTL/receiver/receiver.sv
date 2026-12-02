@@ -29,7 +29,8 @@ module receiver #(
 
     logic wr_en;
     logic rd_en;
-    logic load_data;
+    logic              load_data;
+    logic [ADDR_W:0]   next_count;
 
     // Sincronizador de 2 estágios para in_req
     logic in_req_ff1;
@@ -51,6 +52,15 @@ module receiver #(
 
     assign eff_rd_addr  = rd_en ? (rd_ptr + 1'b1) : rd_ptr;
     assign bram_rd_data = bram[eff_rd_addr];
+
+    // Circuito combinacional de atualização de count (+1 / -1 / manter)
+    always_comb begin
+        case ({wr_en, rd_en})
+            2'b10:   next_count = (count < DEPTH) ? (count + 5'd1) : count;
+            2'b01:   next_count = (count > 5'd0)  ? (count - 5'd1) : count;
+            default: next_count = count; // 2'b00 ou 2'b11
+        endcase
+    end
 
     fsm_rx_entrada_moore #(
         .DEPTH (DEPTH),
@@ -86,10 +96,7 @@ module receiver #(
             count    <= '0;
             data_out <= '0;
         end else begin
-            if (wr_en && !rd_en)
-                count <= count + 5'd1;
-            else if (!wr_en && rd_en)
-                count <= count - 5'd1;
+            count <= next_count;
 
             if (wr_en) begin
                 bram[wr_ptr] <= in_data;
