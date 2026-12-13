@@ -13,7 +13,7 @@ export VERILOG_FILES = \
     $(PROJECT_DIR)/RTL/receiver/receiver.sv \
     $(PROJECT_DIR)/RTL/top.sv
 
-export SDC_FILE       = $(PROJECT_DIR)/PHYSICAL/top.sdc
+export SDC_FILE       = $(PROJECT_DIR)/PHYSICAL/top_sky130hd.sdc
 export IO_CONSTRAINTS = $(PROJECT_DIR)/PHYSICAL/io_constraints.tcl
 
 # Dimensionamento automatico com utilizacao de 80% e margem de 10 um

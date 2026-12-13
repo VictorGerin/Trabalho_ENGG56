@@ -1,0 +1,28 @@
+OpenROAD 26Q4-518-gbc739caf43 
+Features included (+) or not (-): -GPU +GUI -Python
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ORD-0030] Using 4 thread(s).
+read_liberty /home/asic/OpenROAD-flow-scripts/flow/platforms/nangate45/lib/NangateOpenCellLibrary_typical.lib
+read_db /home/asic/ENGG56/Trabalho_ENGG56/PHYSICAL/work_nangate45/results/nangate45/top/base/3_1_place_gp_skip_io.odb
+read_sdc /home/asic/ENGG56/Trabalho_ENGG56/PHYSICAL/work_nangate45/results/nangate45/top/base/2_floorplan.sdc
+source /home/asic/OpenROAD-flow-scripts/flow/platforms/nangate45/setRC.tcl
+place_pins -hor_layers metal5 -ver_layers metal6
+Found 0 macro blocks.
+Using 2 tracks default min distance between IO pins.
+[INFO PPL-0067] Restrict pins [ CLK_A CLK_B RST_N ] to region 0.00u-81.08u at the BOTTOM edge.
+[INFO PPL-0067] Restrict pins [ DATA_IN[0] DATA_IN[10] DATA_IN[11] DATA_IN[12] DATA_IN[13] ... ] to region 0.00u-81.08u at the LEFT edge.
+[INFO PPL-0067] Restrict pins [ DATA_OUT[0] DATA_OUT[10] DATA_OUT[11] DATA_OUT[12] DATA_OUT[13] ... ] to region 0.00u-81.08u at the RIGHT edge.
+[INFO PPL-0001] Number of available slots 564
+[INFO PPL-0002] Number of I/O             41
+[INFO PPL-0003] Number of I/O w/sink      41
+[INFO PPL-0004] Number of I/O w/o sink    0
+[INFO PPL-0005] Slots per section         200
+[INFO PPL-0008] Successfully assigned pins to sections.
+[INFO PPL-0012] I/O nets HPWL: 1157.96 um.
+Design area 5259 um^2 90% utilization.
+write_db /home/asic/ENGG56/Trabalho_ENGG56/PHYSICAL/work_nangate45/results/nangate45/top/base/3_2_place_iop.odb
+Elapsed time: 0:00.34[h:]min:sec. CPU time: user 0.33 sys 0.00 (99%). Peak memory: 100636KB.
+Log                    Ext     Elapsed      CPU     CPU/ Peak Mem sha1sum
+                                     s        s  Elapsed       MB [0:10)
+3_2_place_iop          .odb          0        0     0.97       98 373ba98521

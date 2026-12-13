@@ -3,14 +3,15 @@
 // FSM de entrada do Sender (VALID / READY - domínio clk_a) — 100% Moore
 // Reset -> WR_IDLE (in_ready = 0) -> WR_ACCEPT (in_ready = 1).
 // Aceita exatamente DEPTH (16) palavras por ciclo de reset. Após a 16ª palavra
-// aceita, vai para WR_DONE e mantém in_ready = 0 até o próximo reset.
+// aceita, vai para WR_DONE, mantém in_ready = 0 e ativa wr_done = 1 até o próximo reset.
 module fsm_entrada_moore #(
     parameter int ADDR_W = 4
 )(
     input  logic clk,
     input  logic rst_n,
     input  logic in_valid,
-    output logic in_ready
+    output logic in_ready,
+    output logic wr_done
 );
     localparam int DEPTH = (1 << ADDR_W);
 
@@ -25,8 +26,9 @@ module fsm_entrada_moore #(
     // Contador de palavras aceitas no bloco atual (0..DEPTH)
     logic [ADDR_W:0] wr_total;
 
-    // Saída de Moore pura: depende apenas do estado atual
+    // Saídas de Moore puras: dependem apenas do estado atual
     assign in_ready = (state == WR_ACCEPT);
+    assign wr_done  = (state == WR_DONE);
 
     // Handshake interno apenas para lógica de próximo estado e wr_total
     logic accept;

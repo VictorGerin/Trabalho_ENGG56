@@ -375,7 +375,8 @@ module tb_receiver;
     );
 
     receiver #(.DATA_W(DATA_W), .DEPTH(DEPTH), .ADDR_W(ADDR_W)) duv (
-        .clk(clk), .rst_n(rst_n), .in_req(in_req), .in_data(in_data),
+        .clk(clk), .rst_n(rst_n),
+        .rst_n_dp  (rst_n), .in_req(in_req), .in_data(in_data),
         .in_ack(in_ack), .rx_done(rx_done), .data_out(data_out),
         .out_valid(out_valid), .out_ready(out_ready), .out_done(out_done)
     );

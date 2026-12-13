@@ -1,0 +1,81 @@
+violation type: Short
+	srcs: net:_1359_ net:u_sender.bram\[4\]\[11\]
+	bbox = (50.6750, 131.6800) - (50.9650, 131.8200) on Layer met1
+violation type: Short
+	srcs: net:_1359_ net:u_sender.bram\[4\]\[11\]
+	bbox = (50.7600, 131.6800) - (50.9000, 131.8200) on Layer met1
+violation type: Short
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.6750, 58.6900) - (107.9650, 58.7650) on Layer met1
+violation type: Short
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.6750, 58.6900) - (108.0300, 58.7650) on Layer met1
+violation type: Short
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.7100, 58.6900) - (107.9650, 58.7650) on Layer met1
+violation type: Short
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.7100, 58.6900) - (107.9650, 58.8100) on Layer met1
+violation type: Short
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.7100, 58.6900) - (108.0300, 58.7650) on Layer met1
+violation type: Short
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.7100, 58.6900) - (108.0300, 58.8100) on Layer met1
+violation type: Short
+	srcs: net:net11 net:_0294_
+	bbox = (63.1800, 137.4600) - (63.3200, 137.6000) on Layer met2
+violation type: Metal Spacing
+	srcs: net:net11 inst:u_sender.bram\[9\]\[2\]$_DFFE_PP_
+	bbox = (63.3200, 135.3750) - (63.3950, 135.5600) on Layer met1
+violation type: Metal Spacing
+	srcs: net:net11 inst:u_sender.bram\[9\]\[2\]$_DFFE_PP_
+	bbox = (63.3200, 135.4200) - (63.3950, 135.5600) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_1359_
+	bbox = (65.8500, 131.6900) - (65.8650, 131.8650) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_0674_ net:u_receiver.bram\[6\]\[2\]
+	bbox = (102.4950, 58.5350) - (102.5450, 58.7200) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_0674_ net:u_receiver.bram\[6\]\[2\]
+	bbox = (102.5450, 58.7200) - (102.6500, 58.7500) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_0674_ net:u_receiver.bram\[6\]\[2\]
+	bbox = (102.6500, 58.7500) - (102.6650, 58.7650) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_0661_ net:net68
+	bbox = (107.0500, 58.6700) - (107.0950, 58.6900) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_0661_ net:net68
+	bbox = (107.0500, 58.6700) - (107.1100, 58.6900) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.5550, 58.5350) - (107.6750, 58.6700) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.5550, 58.5350) - (107.6750, 58.7650) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.5550, 58.5500) - (107.6750, 58.6700) on Layer met1
+violation type: Metal Spacing
+	srcs: net:_0661_ net:u_receiver.bram\[15\]\[3\]
+	bbox = (107.5550, 58.5500) - (107.6750, 58.7650) on Layer met1
+violation type: Metal Spacing
+	srcs: net:net71
+	bbox = (57.1400, 131.1700) - (57.4000, 131.2500) on Layer met2
+violation type: Metal Spacing
+	srcs: net:net11 net:_0294_
+	bbox = (63.0900, 137.4600) - (63.1800, 137.7700) on Layer met2
+violation type: Metal Spacing
+	srcs: net:net11 net:_0294_
+	bbox = (63.0900, 137.6300) - (63.1800, 137.7700) on Layer met2
+violation type: Metal Spacing
+	srcs: net:net11 net:_0294_
+	bbox = (63.3200, 136.9200) - (63.4450, 136.9500) on Layer met2
+violation type: Metal Spacing
+	srcs: net:net11 net:_0294_
+	bbox = (63.3200, 136.9500) - (63.4450, 137.0900) on Layer met2
+violation type: Metal Spacing
+	srcs: net:net11 net:_0294_
+	bbox = (63.3200, 136.9500) - (63.4450, 137.6000) on Layer met2

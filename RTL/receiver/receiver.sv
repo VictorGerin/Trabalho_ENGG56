@@ -7,6 +7,7 @@ module receiver #(
 )(
     input  logic              clk,
     input  logic              rst_n,
+    input  logic              rst_n_dp,
 
     // Entrada REQ / ACK (vindo do sender)
     input  logic              in_req,
@@ -89,8 +90,8 @@ module receiver #(
         .load_data (load_data)
     );
 
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    always_ff @(posedge clk or negedge rst_n_dp) begin
+        if (!rst_n_dp) begin
             wr_ptr   <= '0;
             rd_ptr   <= '0;
             count    <= '0;

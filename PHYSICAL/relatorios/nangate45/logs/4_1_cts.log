@@ -1,0 +1,132 @@
+OpenROAD 26Q4-518-gbc739caf43 
+Features included (+) or not (-): -GPU +GUI -Python
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ORD-0030] Using 4 thread(s).
+read_liberty /home/asic/OpenROAD-flow-scripts/flow/platforms/nangate45/lib/NangateOpenCellLibrary_typical.lib
+read_db /home/asic/ENGG56/Trabalho_ENGG56/PHYSICAL/work_nangate45/results/nangate45/top/base/3_place.odb
+read_sdc /home/asic/ENGG56/Trabalho_ENGG56/PHYSICAL/work_nangate45/results/nangate45/top/base/3_place.sdc
+source /home/asic/OpenROAD-flow-scripts/flow/platforms/nangate45/setRC.tcl
+clock_tree_synthesis -sink_clustering_enable -repair_clock_nets
+[INFO CTS-0050] Root buffer is CLKBUF_X3.
+[INFO CTS-0051] Sink buffer is CLKBUF_X3.
+[INFO CTS-0052] The following clock buffers will be used for CTS:
+                    CLKBUF_X3
+[INFO CTS-0049] Characterization buffer is CLKBUF_X3.
+[INFO CTS-0007] Net "CLK_A" found for clock "CLK_A".
+[INFO CTS-0010]  Clock net "CLK_A" has 300 sinks.
+[INFO CTS-0007] Net "CLK_B" found for clock "CLK_B".
+[INFO CTS-0010]  Clock net "CLK_B" has 296 sinks.
+[INFO CTS-0008] TritonCTS found 2 clock nets.
+[INFO CTS-0097] Characterization used 1 buffer(s) types.
+[INFO CTS-0201] 0 blockages from hard placement blockages and placed macros will be used.
+[INFO CTS-0027] Generating H-Tree topology for net CLK_A.
+[INFO CTS-0028]  Total number of sinks: 300.
+[INFO CTS-0090]  Sinks will be clustered based on buffer max cap.
+[INFO CTS-0030]  Number of static layers: 0.
+[INFO CTS-0020]  Wire segment unit: 14000  dbu (7 um).
+[INFO CTS-0206] Best clustering solution was found from max clustering size of 10 and max clustering diameter of 18.
+[INFO CTS-0019]  Total number of sinks after clustering: 35.
+[INFO CTS-0024]  Normalized sink region: [(0.606551, 0.955532), (5.3927, 10.6179)].
+[INFO CTS-0025]     Width:  4.7861.
+[INFO CTS-0026]     Height: 9.6623.
+ Level 1
+    Direction: Vertical
+    Sinks per sub-region: 18
+    Sub-region size: 4.7861 X 4.8312
+[INFO CTS-0034]     Segment length (rounded): 2.
+ Level 2
+    Direction: Horizontal
+    Sinks per sub-region: 9
+    Sub-region size: 2.3931 X 4.8312
+[INFO CTS-0034]     Segment length (rounded): 1.
+[INFO CTS-0038]  Stop criterion found. Sink region hpwl is smaller than max wirelength (591.189 um) and max number of sinks is 15.
+[INFO CTS-0035]  Number of sinks covered: 35.
+[INFO CTS-0201] 0 blockages from hard placement blockages and placed macros will be used.
+[INFO CTS-0027] Generating H-Tree topology for net CLK_B.
+[INFO CTS-0028]  Total number of sinks: 296.
+[INFO CTS-0090]  Sinks will be clustered based on buffer max cap.
+[INFO CTS-0030]  Number of static layers: 0.
+[INFO CTS-0020]  Wire segment unit: 14000  dbu (7 um).
+[INFO CTS-0206] Best clustering solution was found from max clustering size of 10 and max clustering diameter of 16.
+[INFO CTS-0019]  Total number of sinks after clustering: 35.
+[INFO CTS-0024]  Normalized sink region: [(5.87308, 0.904286), (10.9718, 10.7522)].
+[INFO CTS-0025]     Width:  5.0988.
+[INFO CTS-0026]     Height: 9.8479.
+ Level 1
+    Direction: Vertical
+    Sinks per sub-region: 18
+    Sub-region size: 5.0988 X 4.9240
+[INFO CTS-0034]     Segment length (rounded): 2.
+ Level 2
+    Direction: Horizontal
+    Sinks per sub-region: 9
+    Sub-region size: 2.5494 X 4.9240
+[INFO CTS-0034]     Segment length (rounded): 1.
+[INFO CTS-0038]  Stop criterion found. Sink region hpwl is smaller than max wirelength (591.189 um) and max number of sinks is 15.
+[INFO CTS-0035]  Number of sinks covered: 35.
+[INFO CTS-0018]     Created 40 clock buffers.
+[INFO CTS-0012]     Minimum number of buffers in the clock path: 3.
+[INFO CTS-0013]     Maximum number of buffers in the clock path: 3.
+[INFO CTS-0015]     Created 40 clock nets.
+[INFO CTS-0016]     Fanout distribution for the current clock = 7:3, 8:14, 9:18, 10:4..
+[INFO CTS-0017]     Max level of the clock tree: 2.
+[INFO CTS-0018]     Created 40 clock buffers.
+[INFO CTS-0012]     Minimum number of buffers in the clock path: 3.
+[INFO CTS-0013]     Maximum number of buffers in the clock path: 3.
+[INFO CTS-0015]     Created 40 clock nets.
+[INFO CTS-0016]     Fanout distribution for the current clock = 2:1, 7:2, 8:12, 9:21, 10:3..
+[INFO CTS-0017]     Max level of the clock tree: 2.
+[INFO CTS-0098] Clock net "CLK_A"
+[INFO CTS-0099]  Sinks 326
+[INFO CTS-0100]  Leaf buffers 35
+[INFO CTS-0101]  Average sink wire length 99.60 um
+[INFO CTS-0102]  Path depth 2 - 3
+[INFO CTS-0207]  Dummy loads inserted 26
+[INFO CTS-0098] Clock net "CLK_B"
+[INFO CTS-0099]  Sinks 329
+[INFO CTS-0100]  Leaf buffers 35
+[INFO CTS-0101]  Average sink wire length 100.31 um
+[INFO CTS-0102]  Path depth 2 - 3
+[INFO CTS-0207]  Dummy loads inserted 33
+[INFO CTS-0500] Runtime: 0.52s
+estimate_parasitics -placement
+detailed_placement -quiet
+[INFO DPL-0501] Legalized with 3722 moves: displacement total 2248.5 u, max 11.4 u; HPWL 18066.4 -> 19825.6 u (+9.7 %).
+[INFO DPL-0500] Runtime: 0.15s
+estimate_parasitics -placement
+repair_timing -setup_margin 0 -hold_margin 0 -repair_tns 100 -verbose
+[INFO RSZ-0100] Repair move sequence: UnbufferMove SizeUpMove SwapPinsMove BufferMove CloneMove SplitLoadMove 
+[INFO RSZ-0098] No setup violations found
+[INFO RSZ-0505] Runtime: 0.10s
+[INFO RSZ-0046] Found 43 endpoints with hold violations.
+Iteration | Resized | Buffers | Cloned Gates |   Area   |   WNS   |   TNS   | Endpoint
+--------------------------------------------------------------------------------------
+        0 |       0 |       0 |            0 |    +0.0% |  -0.109 |  -3.685 | u_receiver.count[1]$_DFFE_PN0P_/RN
+       10 |       0 |       4 |            0 |    +0.1% |  -0.079 |  -1.710 | u_sender.u_fsm_out.state[1]$_DFF_PN0_/RN
+       20 |       1 |       5 |            0 |    +0.1% |  -0.034 |  -0.806 | u_sender.count[0]$_DFFE_PN0P_/RN
+       30 |       1 |       6 |            0 |    +0.1% |   0.005 |   0.000 | u_receiver.count[4]$_DFFE_PN0P_/RN
+       40 |       1 |       6 |            0 |    +0.1% |   0.005 |   0.000 | u_receiver.count[4]$_DFFE_PN0P_/RN
+    final |       1 |       6 |            0 |    +0.1% |   0.005 |   0.000 | u_receiver.count[4]$_DFFE_PN0P_/RN
+--------------------------------------------------------------------------------------
+[INFO RSZ-0132] Resized 1 instances.
+[INFO RSZ-0032] Inserted 6 hold buffers.
+[INFO RSZ-0506] Runtime: 0.11s
+Elapsed time: 0:00.28[h:]min:sec. CPU time: user 0.29 sys 0.00 (107%). Peak memory: 31408KB.
+Repair timing output passed lec test
+detailed_placement -quiet
+[INFO DPL-0501] Legalized with 194 moves: displacement total 84.2 u, max 8.3 u; HPWL 19955.8 -> 20037.2 u (+0.4 %).
+[INFO DPL-0500] Runtime: 0.04s
+estimate_parasitics -placement
+Report metrics stage 4, cts final...
+
+==========================================================================
+cts final report_design_area
+--------------------------------------------------------------------------
+Design area 5320 um^2 91% utilization.
+write_db /home/asic/ENGG56/Trabalho_ENGG56/PHYSICAL/work_nangate45/results/nangate45/top/base/4_1_cts.odb
+write_sdc -no_timestamp /home/asic/ENGG56/Trabalho_ENGG56/PHYSICAL/work_nangate45/results/nangate45/top/base/4_cts.sdc
+Elapsed time: 0:02.49[h:]min:sec. CPU time: user 3.19 sys 0.25 (137%). Peak memory: 240580KB.
+Log                    Ext     Elapsed      CPU     CPU/ Peak Mem sha1sum
+                                     s        s  Elapsed       MB [0:10)
+4_1_cts                .odb          0        0     1.04       30 23b3cf7e69

@@ -448,6 +448,7 @@ module tb_sender;
     ) duv (
         .clk      (clk),
         .rst_n    (rst_n),
+        .rst_n_dp (rst_n),
         .in_valid (in_valid),
         .data_in  (in_data),
         .in_ready (in_ready),

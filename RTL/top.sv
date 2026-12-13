@@ -22,26 +22,36 @@ module top #(
     output logic              OUT_DONE
 );
     // Reset bridge: assertion assíncrona, deassertion síncrona por domínio
-    logic rst_n_sender_ff1, rst_n_sender;
-    logic rst_n_receiver_ff1, rst_n_receiver;
+    // FF final duplicado (controle + datapath) para dividir fanout e reduzir atraso
+    logic rst_n_sender_ff1;
+    (* keep = "true" *) logic rst_n_sender_ctrl;
+    (* keep = "true" *) logic rst_n_sender_dp;
+
+    logic rst_n_receiver_ff1;
+    (* keep = "true" *) logic rst_n_receiver_ctrl;
+    (* keep = "true" *) logic rst_n_receiver_dp;
 
     always_ff @(posedge CLK_A or negedge RST_N) begin
         if (!RST_N) begin
-            rst_n_sender_ff1 <= 1'b0;
-            rst_n_sender     <= 1'b0;
+            rst_n_sender_ff1  <= 1'b0;
+            rst_n_sender_ctrl <= 1'b0;
+            rst_n_sender_dp   <= 1'b0;
         end else begin
-            rst_n_sender_ff1 <= 1'b1;
-            rst_n_sender     <= rst_n_sender_ff1;
+            rst_n_sender_ff1  <= 1'b1;
+            rst_n_sender_ctrl <= rst_n_sender_ff1;
+            rst_n_sender_dp   <= rst_n_sender_ff1;
         end
     end
 
     always_ff @(posedge CLK_B or negedge RST_N) begin
         if (!RST_N) begin
-            rst_n_receiver_ff1 <= 1'b0;
-            rst_n_receiver     <= 1'b0;
+            rst_n_receiver_ff1  <= 1'b0;
+            rst_n_receiver_ctrl <= 1'b0;
+            rst_n_receiver_dp   <= 1'b0;
         end else begin
-            rst_n_receiver_ff1 <= 1'b1;
-            rst_n_receiver     <= rst_n_receiver_ff1;
+            rst_n_receiver_ff1  <= 1'b1;
+            rst_n_receiver_ctrl <= rst_n_receiver_ff1;
+            rst_n_receiver_dp   <= rst_n_receiver_ff1;
         end
     end
 
@@ -56,7 +66,8 @@ module top #(
         .ADDR_W(ADDR_W)
     ) u_sender (
         .clk      (CLK_A),
-        .rst_n    (rst_n_sender),
+        .rst_n    (rst_n_sender_ctrl),
+        .rst_n_dp (rst_n_sender_dp),
         .in_valid (IN_VALID),
         .data_in  (DATA_IN),
         .in_ready (IN_READY),
@@ -71,7 +82,8 @@ module top #(
         .ADDR_W(ADDR_W)
     ) u_receiver (
         .clk       (CLK_B),
-        .rst_n     (rst_n_receiver),
+        .rst_n     (rst_n_receiver_ctrl),
+        .rst_n_dp  (rst_n_receiver_dp),
         .in_req    (link_req),
         .in_data   (link_data),
         .in_ack    (link_ack),

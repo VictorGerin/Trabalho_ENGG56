@@ -252,6 +252,7 @@ module tb_fsm_saida_moore;
 
     fsm_saida_moore #(.ADDR_W(ADDR_W)) dut (
         .clk(clk), .rst_n(rst_n),
+        .wr_done      (1'b1),
         .out_req(out_req), .out_ack_sync(out_ack_sync),
         .count(count),
         .rd_en(rd_en), .load_data(load_data)
@@ -280,3 +281,4 @@ module tb_fsm_saida_moore;
         $finish;
     end
 endmodule
+

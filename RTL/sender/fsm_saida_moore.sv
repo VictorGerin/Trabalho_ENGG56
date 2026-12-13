@@ -5,6 +5,7 @@ module fsm_saida_moore #(
 )(
     input  logic            clk,
     input  logic            rst_n,
+    input  logic            wr_done,
     output logic            out_req,
     input  logic            out_ack_sync,
     input  logic [ADDR_W:0] count,
@@ -31,7 +32,8 @@ module fsm_saida_moore #(
 
         case (state)
             RD_IDLE: begin
-                if (count > 5'd0) begin
+                // Aguarda receber todas as 16 palavras (wr_done) antes de iniciar REQ/ACK
+                if (wr_done && (count > 5'd0)) begin
                     next_state = RD_REQ;
                     load_data  = 1'b1;
                 end

@@ -8,7 +8,7 @@ Circuito integrado único (*single die*) em SystemVerilog sintetizável com dois
 
 O `top.sv` expõe as portas planas da especificação (`CLK_A`, `CLK_B`, `RST_N`, `DATA_IN`, `IN_VALID`, `IN_READY`, `RX_DONE`, `DATA_OUT`, `OUT_VALID`, `OUT_READY`, `OUT_DONE`) e instancia:
 
-- **Reset bridges por domínio:** *assertion* assíncrona (`negedge RST_N`) e *deassertion* síncrona com 2 FFs em `CLK_A` (`rst_n_sender`) e em `CLK_B` (`rst_n_receiver`).
+- **Reset bridges por domínio:** *assertion* assíncrona (`negedge RST_N`) e *deassertion* síncrona com 2 estágios em `CLK_A` (`rst_n_sender_ctrl` / `rst_n_sender_dp`) e em `CLK_B` (`rst_n_receiver_ctrl` / `rst_n_receiver_dp`), com FF final duplicado para reduzir o *fanout* do reset.
 - **Sender (`RTL/sender/sender.sv`):** domínio `CLK_A`. Recebe 16 palavras via `VALID/READY`, armazena em FIFO 16×16 (`bram`, sintetizada como banco de registradores) e transmite via `REQ/ACK` de 4 fases (`link_req`, `link_data`, `link_ack`), sincronizando `out_ack` com 2 FFs (`out_ack_sync`).
 - **Receiver (`RTL/receiver/receiver.sv`):** domínio `CLK_B`. Sincroniza `in_req` com 2 FFs (`in_req_sync`), recebe as 16 palavras via `REQ/ACK` na sua FIFO 16×16, sinaliza `RX_DONE` ao concluir o bloco e drena as 16 palavras via `VALID/READY`, encerrando com pulso de `OUT_DONE`.
 
@@ -47,7 +47,7 @@ Protocolo `REQ/ACK` de 4 fases. `rd_en = (state == RD_REQ) && out_ack_sync && (c
 
 | Estado Atual | Condição de Transição | Próximo Estado | `load_data` |
 |---|---|---|---|
-| `RD_IDLE` (reset) | `count > 0` | `RD_REQ` | `1` |
+| `RD_IDLE` (reset) | `wr_done && (count > 0)` | `RD_REQ` | `1` |
 | `RD_IDLE` | `count == 0` | `RD_IDLE` | `0` |
 | `RD_REQ` | `rd_en` (`out_ack_sync && count > 0`) | `RD_WAIT_ACK_LOW` | `0` |
 | `RD_REQ` | `!rd_en` | `RD_REQ` | `0` |
@@ -179,7 +179,7 @@ Alvos individuais: `run_entrada`, `run_saida`, `run_sender`, `run_rx_entrada`, `
 ## 5. Implementação Física (OpenROAD / ORFS)
 
 Os arquivos de configuração física ficam em `PHYSICAL/`:
-- `top.sdc`: restrições CDC com `CLK_A = 10 ns` (100 MHz), `CLK_B = 16 ns` (62,5 MHz), `set_clock_groups -asynchronous`, `set_false_path` em `RST_N` e `input`/`output` delays de 2,0 ns por domínio.
+- `top_nangate45.sdc` e `top_sky130hd.sdc`: restrições CDC com `CLK_A = 10 ns` (100 MHz), `CLK_B = 16 ns` (62,5 MHz), `set_clock_groups -asynchronous`, `set_false_path` em `RST_N`, `input`/`output` delays de 2,0 ns, `set_driving_cell` e `set_load` dinâmico (`get_property [get_lib_pins ...] capacitance`).
 - `io_constraints.tcl`: clocks e reset na borda inferior, interface Sender (`CLK_A`) à esquerda e Receiver (`CLK_B`) à direita.
 - `config_nangate45.mk`, `config_sky130hd.mk` e `Makefile.physical`.
 
@@ -196,13 +196,14 @@ make -C PHYSICAL -f Makefile.physical PLATFORM=nangate45 gui
 | Métrica | `nangate45` (45 nm) | `sky130hd` (130 nm) |
 |---|---:|---:|
 | **Configuração de área** | `UTIL=88%`, `DENSITY=0.95`, `MARGIN=2 µm` | `UTIL=85%`, `ABC_AREA=1`, `MARGIN=3 µm` |
-| **Área do Die (µm²)** | **6.268,7** | **30.891,6** |
-| **Área do Core (µm²)** | 5.568,7 | 28.086,9 |
-| **Área de Células (µm²)** | 5.091,2 | 26.591,8 |
-| **Utilização final** | 91,4% | 94,7% |
-| **Células padrão** | 2.331 | 2.529 |
-| **Comprimento de fios (µm)** | 24.522 | 63.903 |
+| **Área do Die (µm²)** | **6.574,8** | **30.916,2** |
+| **Utilização final** | 91,5% | 95,2% |
+| **Células padrão** | 2.533 | 2.504 |
+| **Frequência máx. `CLK_A` ($f_{\max}$)** | **420,52 MHz** ($T_{\min} = 2{,}38$ ns) | **236,16 MHz** ($T_{\min} = 4{,}23$ ns) |
+| **Frequência máx. `CLK_B` ($f_{\max}$)** | **407,36 MHz** ($T_{\min} = 2{,}45$ ns) | **193,37 MHz** ($T_{\min} = 5{,}17$ ns) |
+| **Setup WNS (ns)** | +7,62 | +5,77 |
+| **Comprimento de fios (µm)** | 25.419 | 67.381 |
 | **Erros de DRC** | **0** | **0** |
-| **Violações Setup / Hold** | **0 / 0** | **0 / 0** |
-| **Potência total (mW)** | 1,12 | 4,99 |
-| **GDSII final** | `work_nangate45/.../6_final.gds` | `work_sky130hd/.../6_final.gds` |
+| **Violações Setup / Hold / Slew / Cap** | **0 / 0 / 0 / 0** | **0 / 0 / 0 / 0** |
+| **Potência total (mW)** | 1,17 | 4,98 |
+| **Relatórios salvos** | `PHYSICAL/relatorios/nangate45/` | `PHYSICAL/relatorios/sky130hd/` |

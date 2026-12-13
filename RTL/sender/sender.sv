@@ -7,6 +7,7 @@ module sender #(
 )(
     input  logic              clk,
     input  logic              rst_n,
+    input  logic              rst_n_dp,
 
     // Entrada (VALID / READY)
     input  logic              in_valid,
@@ -27,6 +28,7 @@ module sender #(
 
     logic              rd_en;
     logic              wr_en;
+    logic              wr_done;
     logic              load_data;
     logic [ADDR_W:0]   next_count;
 
@@ -68,7 +70,8 @@ module sender #(
         .clk      (clk),
         .rst_n    (rst_n),
         .in_valid (in_valid),
-        .in_ready (in_ready)
+        .in_ready (in_ready),
+        .wr_done  (wr_done)
     );
 
     fsm_saida_moore #(
@@ -76,6 +79,7 @@ module sender #(
     ) u_fsm_out (
         .clk          (clk),
         .rst_n        (rst_n),
+        .wr_done      (wr_done),
         .out_req      (out_req),
         .out_ack_sync (out_ack_sync),
         .count        (count),
@@ -83,8 +87,8 @@ module sender #(
         .load_data    (load_data)
     );
 
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    always_ff @(posedge clk or negedge rst_n_dp) begin
+        if (!rst_n_dp) begin
             wr_ptr   <= '0;
             rd_ptr   <= '0;
             count    <= '0;
